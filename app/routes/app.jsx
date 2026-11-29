@@ -5,6 +5,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
 import { AppNavBar } from "../components/AppNavBar";
+import { LoadingIndicator } from "../components/admin-ui";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import { ensureOfflineAccessTokenFresh } from "../utils/refresh-offline-session.js";
 import {
@@ -50,26 +51,8 @@ export default function App() {
 
   return (
     <AppProvider embedded apiKey={apiKey}>
-      {isLoading && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            padding: "12px 16px",
-            background: "#2563eb",
-            color: "#fff",
-            fontSize: "14px",
-            fontWeight: 500,
-            textAlign: "center",
-            zIndex: 9999,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-          }}
-        >
-          読み込み中…
-        </div>
-      )}
+      {/* 画面を移る間は Shopify の上端の細い線を出す（13章 LoadingIndicator） */}
+      <LoadingIndicator loading={isLoading} />
       <s-app-nav>
         <s-link href="/app/locations">ロケーション設定</s-link>
         <s-link href="/app/settings">在庫表示設定</s-link>
