@@ -153,7 +153,7 @@ const BOOT = {
   orderPickBtnColor: "",
 };
 
-async function renderIndicator(response) {
+async function renderIndicator(response, bootOverrides) {
   const document = new El("document");
   const root = element("div", { id: "lsi-synthetic", "data-variant-id": "1001" });
   root.id = "lsi-synthetic";
@@ -171,7 +171,7 @@ async function renderIndicator(response) {
     { type: "application/json", "data-lsi-boot": "" },
     ""
   );
-  boot.textContent = JSON.stringify(BOOT);
+  boot.textContent = JSON.stringify({ ...BOOT, ...(bootOverrides || {}) });
   document.append(root);
   document.append(boot);
 
@@ -358,5 +358,55 @@ describe("location stock storefront display", () => {
     assert.equal(legend.textContent.includes("在庫なし"), true);
     assert.equal(body.textContent.includes(GENERIC_ERROR), false);
     assert.equal(body.classList.contains("lsi-message--error"), false);
+  });
+});
+
+describe("location stock App Proxy path", () => {
+  const OK = { status: 200, body: { ok: true, variantId: "1001", stocks: [], config: {} } };
+
+  it("calls the same URL as before when the block has no proxy path (current themes, Ciara)", async () => {
+    const { calls } = await renderIndicator(OK);
+    assert.deepEqual(calls, ["/apps/location-stock?variant_id=1001"]);
+  });
+
+  it("calls the same URL as before with the default setting", async () => {
+    const { calls } = await renderIndicator(OK, { proxyPath: "/apps/location-stock" });
+    assert.deepEqual(calls, ["/apps/location-stock?variant_id=1001"]);
+  });
+
+  it("uses a store's changed App Proxy URL", async () => {
+    const { calls, body } = await renderIndicator(OK, { proxyPath: "/apps/location-stock-2" });
+    assert.deepEqual(calls, ["/apps/location-stock-2?variant_id=1001"]);
+    assert.equal(body.textContent, EMPTY_MESSAGE);
+  });
+
+  it("accepts the other App Proxy prefixes and tidies slashes and spaces", async () => {
+    for (const [input, expected] of [
+      ["/a/stock", "/a/stock"],
+      ["/community/stock_1", "/community/stock_1"],
+      ["/tools/stock", "/tools/stock"],
+      [" apps/location-stock-2/ ", "/apps/location-stock-2"],
+    ]) {
+      const { calls } = await renderIndicator(OK, { proxyPath: input });
+      assert.deepEqual(calls, [`${expected}?variant_id=1001`], input);
+    }
+  });
+
+  it("falls back to the default for anything that is not a same-store App Proxy path", async () => {
+    for (const input of [
+      "",
+      null,
+      42,
+      "https://example.com/apps/location-stock",
+      "//example.com/apps/location-stock",
+      "/cart",
+      "/apps/",
+      "/apps/location-stock/../cart",
+      "/apps/location-stock?x=1",
+      "javascript:alert(1)",
+    ]) {
+      const { calls } = await renderIndicator(OK, { proxyPath: input });
+      assert.deepEqual(calls, ["/apps/location-stock?variant_id=1001"], String(input));
+    }
   });
 });

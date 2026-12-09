@@ -1,6 +1,14 @@
 (function () {
   if (window.__lsiIndicatorInit) return;
   window.__lsiIndicatorInit = true;
+  // App Proxy の URL はストアの管理画面で変えられる（入れ直しで -2 が付くことも）。
+  // ブロックの設定から受け取り、同じドメインの App Proxy の形だけを使う。
+  var DEFAULT_PROXY_PATH = "/apps/location-stock";
+  function resolveProxyPath(value) {
+    var p = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+    if (p && p.charAt(0) !== "/") p = "/" + p;
+    return /^\/(apps|a|community|tools)\/[A-Za-z0-9_-]+$/.test(p) ? p : DEFAULT_PROXY_PATH;
+  }
   function readBoot(el) {
     try { return JSON.parse(el.textContent || "{}"); } catch (e) { return null; }
   }
@@ -10,6 +18,7 @@
     if (bootEl.getAttribute("data-lsi-started")) return;
     bootEl.setAttribute("data-lsi-started", "1");
 
+      var proxyPath = resolveProxyPath(boot.proxyPath);
       var rootId = boot.rootId;
       var root = document.getElementById(rootId);
       if (!root) return;
@@ -25,7 +34,7 @@
         var q = "action=analytics&event=" + encodeURIComponent(eventType) + "&date=" + encodeURIComponent(getTodayDateStr());
         if (payload.locationId) q += "&locationId=" + encodeURIComponent(payload.locationId);
         if (payload.locationIds && payload.locationIds.length) q += "&locationIds=" + encodeURIComponent(payload.locationIds.join(","));
-        fetch("/apps/location-stock?" + q).catch(function () {});
+        fetch(proxyPath + "?" + q).catch(function () {});
       }
 
       function refreshCartSections() {
@@ -1166,7 +1175,7 @@
 
       function fetchStocks(variantId) {
         setMessage("loading", settings.loadingMessage);
-        fetch("/apps/location-stock?variant_id=" + encodeURIComponent(variantId))
+        fetch(proxyPath + "?variant_id=" + encodeURIComponent(variantId))
           .then(function (res) {
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.json();
