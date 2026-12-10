@@ -7,7 +7,9 @@
   function resolveProxyPath(value) {
     var p = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
     if (p && p.charAt(0) !== "/") p = "/" + p;
-    return /^\/(apps|a|community|tools)\/[A-Za-z0-9_-]+$/.test(p) ? p : DEFAULT_PROXY_PATH;
+    if (/^\/(apps|a|community|tools)\/[A-Za-z0-9_-]+$/.test(p)) return p;
+    if (p) console.warn("[location-stock] App Proxy URL の形が違うので既定を使います（/apps/… の形で入れてください）");
+    return DEFAULT_PROXY_PATH;
   }
   function readBoot(el) {
     try { return JSON.parse(el.textContent || "{}"); } catch (e) { return null; }

@@ -179,6 +179,9 @@ async function renderIndicator(response, bootOverrides) {
   const logs = [];
   const sandbox = {
     console: {
+      warn(...args) {
+        logs.push(`warn: ${args.map(String).join(" ")}`);
+      },
       error(...args) {
         logs.push(
           args
@@ -408,5 +411,40 @@ describe("location stock App Proxy path", () => {
       const { calls } = await renderIndicator(OK, { proxyPath: input });
       assert.deepEqual(calls, ["/apps/location-stock?variant_id=1001"], String(input));
     }
+  });
+
+  it("warns once in the console when a set value has the wrong shape, and stays quiet otherwise", async () => {
+    const bad = await renderIndicator(OK, { proxyPath: "https://example.com/apps/location-stock-2" });
+    assert.equal(bad.logs.filter((line) => line.startsWith("warn:")).length, 1);
+    for (const input of [undefined, "", "/apps/location-stock", "/apps/location-stock-2"]) {
+      const quiet = await renderIndicator(OK, input === undefined ? undefined : { proxyPath: input });
+      assert.equal(quiet.logs.some((line) => line.startsWith("warn:")), false, String(input));
+    }
+  });
+
+  it("sends the analytics event to the changed URL too", async () => {
+    const { calls } = await renderIndicator(
+      {
+        status: 200,
+        body: {
+          ok: true,
+          variantId: "1001",
+          stocks: [
+            {
+              locationId: "gid://shopify/Location/1",
+              locationName: "合成店舗A",
+              displayName: "合成店舗A",
+              quantity: 3,
+            },
+          ],
+          config: {},
+        },
+      },
+      { proxyPath: "/apps/location-stock-2" }
+    );
+    assert.equal(calls[0], "/apps/location-stock-2?variant_id=1001");
+    const analytics = calls.filter((url) => url.includes("action=analytics"));
+    assert.equal(analytics.length, 1);
+    assert.equal(analytics[0].startsWith("/apps/location-stock-2?action=analytics&event=area_display"), true);
   });
 });
