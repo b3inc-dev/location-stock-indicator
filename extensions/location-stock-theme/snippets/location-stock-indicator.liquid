@@ -672,10 +672,10 @@
     }
     {{ _sel }} .lsi-cart-m-close {
       position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 32px;
-      height: 32px;
+      top: 6px;
+      right: 6px;
+      width: 44px;
+      height: 44px;
       padding: 0;
       border: none;
       background: transparent;
@@ -807,6 +807,7 @@
     }
   </script>
   <script src="{{ 'location-stock-indicator.js' | asset_url }}" defer></script>
-{% else %}
+{% elsif request.design_mode %}
+  {%- comment -%} 商品ページ以外に置いたときの案内は、テーマエディターの中だけで出す（お客様には出さない） {%- endcomment -%}
   <p>このセクションは商品ページでのみ表示されます。</p>
 {% endif %}
