@@ -94,7 +94,7 @@
 | 項目 | 内容 |
 |------|------|
 | 設定場所 | **ロケーション設定**（店舗受取設定：ボタン表示・ラベル・リダイレクト、追加中/追加しました/Sold Out の文言、モーダルタイトル・本文） |
-| 保存 | `config.future.showOrderPickButton` / `orderPickButtonLabel` / `orderPickRedirectToCheckout` / `orderPickAddingLabel` / `orderPickAddedLabel` / `orderPickOutOfStockLabel` / `orderPickModalTitle` / `orderPickModalBody` |
+| 保存 | `config.future.showOrderPickButton` / `orderPickButtonLabel` / `orderPickRedirectToCheckout` / `orderPickAddingLabel` / `orderPickAddedLabel` / `orderPickOutOfStockLabel` / `orderPickModalTitle` / `orderPickModalBody` / `orderPickModalCartLabel` / `orderPickModalContinueLabel` |
 | App Proxy | `buildGlobalConfig` で `config.future` に上記を返す。各 stock に `storePickupEnabled` を付与（`Location.localPickupSettingsV2` から）。 |
 | サイト | スニペットで `storePickupEnabled === true` かつ在庫ありの行にのみボタン表示。在庫なしかつ受け取り可能な行は「Sold Out」表示（文言は管理画面で変更可）。ボタンクリックでカート追加 → リダイレクト ON なら `/checkout`、OFF ならモーダル表示＋`cart:refresh` / `location-stock:cart-added` 発火。ボタンデザイン・列幅・配置はテーマスキーマで設定。 |
 
@@ -374,6 +374,10 @@
 | `nearbyOtherCollapsible` | 近隣以外の店舗を折りたたみで表示する | 対応済み（「その他の店舗」で折りたたみ）。 |
 | `nearbyHeading` | 近隣店舗アコーディオンの見出し | 商品ページで表示する「近隣店舗」の見出し文言。未入力の場合は「近隣店舗」と表示。 |
 | `nearbyOtherHeading` | 近隣店舗の下の「その他」ロケーション一覧の見出し | 近隣店舗を表示にしたとき、その下に並ぶその他ロケーションの直前に表示する見出し。**入力があった場合のみ**見出しを表示し、未入力の場合は見出し行は表示せずロケーション一覧のみ。エリア未設定時に便利。 |
+| `nearbyIntroMessage` | 近隣店舗を開く前の文 | 未入力の場合は「位置情報をONに設定した後、ご利用いただけます。」。管理画面で変更可能。HTML は字として表示。 |
+| `nearbyLoadingMessage` | 現在地を読んでいる間の文 | 未入力の場合は「位置情報を取得中...」。管理画面で変更可能。 |
+| `nearbyUnavailableMessage` | 現在地を使えないときの文 | ブラウザが位置情報に対応していない・許可されない・時間切れのとき。未入力の場合は「位置情報を利用できません。条件に該当する店舗が見つかりませんでした。」。管理画面で変更可能。 |
+| `nearbyNotFoundMessage` | 近くに店舗が無いときの文 | 近隣検索の対象が 0 件のとき。未入力の場合は「条件に該当する店舗が見つかりませんでした。」。管理画面で変更可能。 |
 | `showOrderPickButton` | 「この店舗で受け取る」ボタンを表示する | 行ごとに店舗受け取り用ボタンを表示。**受け取り可能な店舗（`storePickupEnabled === true`）の行にのみ**ボタンが表示され、それ以外の行ではボタンは出さない。 |
 | `orderPickButtonLabel` | 上記ボタンのラベル文言 | ボタンに表示するテキスト。管理画面の店舗受取設定で変更可能。 |
 | `orderPickRedirectToCheckout` | ボタンタップ後にチェックアウトへリダイレクトする | true のとき、カートに追加したあと `/checkout` へリダイレクト。false のときはカートに追加のみ。 |
@@ -382,6 +386,8 @@
 | `orderPickOutOfStockLabel` | 在庫なし・受け取り可能店舗の表示文言 | デフォルト「Sold Out」。ボタン風のグレーアウト表示。管理画面で変更可能。 |
 | `orderPickModalTitle` | カート追加後モーダルのタイトル | `{count}` で追加点数を差し替え可能。管理画面で変更可能。 |
 | `orderPickModalBody` | カート追加後モーダルの本文 | 受取手順などの説明文。管理画面で変更可能。 |
+| `orderPickModalCartLabel` | カート追加後モーダルの「カートを見る」ボタンの文字 | 未入力の場合は「カートを見る」。管理画面で変更可能。HTML は字として表示。 |
+| `orderPickModalContinueLabel` | カート追加後モーダルの「買い物を続ける」ボタンの文字 | 未入力の場合は「買い物を続ける」。管理画面で変更可能。HTML は字として表示。 |
 | `showLocationLinks` | ロケーション名をリンク表示する（一括ON/OFF） | ON のとき、各 stock の `linkUrl` が空でないロケーションのみロケーション名をリンク表示。OFF のときはすべてテキスト（後方互換で `config.click.action` の open_map / open_url は利用可能）。 |
 
 - **ロケーション別リンクURL**: `config.locations[].linkUrl` を管理画面のロケーション一覧「リンクURL」列で設定。App Proxy の `applyConfigToStocks` で各 stock に `linkUrl` を付与。スニペットは `showLocationLinks` が true かつ `stock.linkUrl` が空でないときのみリンクを描画。
