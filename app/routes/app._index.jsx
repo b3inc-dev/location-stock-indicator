@@ -1,6 +1,7 @@
 // app/routes/app._index.jsx
 
-import { Link, useLoaderData, useOutletContext } from "react-router";
+import { useLoaderData, useOutletContext } from "react-router";
+import { PrimaryLink, SecondaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 
 /**
@@ -16,117 +17,43 @@ export async function loader({ request }) {
   };
 }
 
-/** POS Stock の StepCard に準拠：タイトル・説明・ボタンのカード */
-function StepCard({ title, description, buttonLabel, to }) {
+/** 手順のカード（形2の左）。見出し・1〜2文・ボタン */
+function StepCard({ title, description, action }) {
   return (
-    <div
-      style={{
-        marginBottom: "16px",
-        padding: "16px",
-        background: "#fff",
-        borderRadius: "8px",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-      }}
-    >
-      <div style={{ marginBottom: "8px", fontSize: "14px", fontWeight: 600, color: "#6d7175" }}>
-        {title}
-      </div>
-      <div style={{ marginBottom: "12px", fontSize: "14px", color: "#6d7175", lineHeight: 1.4 }}>
-        {description}
-      </div>
-      <Link
-        to={to}
-        style={{
-          display: "inline-block",
-          padding: "8px 16px",
-          background: "#2c6ecb",
-          color: "#fff",
-          borderRadius: "6px",
-          fontSize: "14px",
-          textDecoration: "none",
-          fontWeight: 500,
-        }}
-      >
-        {buttonLabel}
-      </Link>
-    </div>
+    <section className="Admin-home-card">
+      <div className="Admin-title">{title}</div>
+      <p className="Admin-note" style={{ margin: "0 0 12px" }}>{description}</p>
+      {action}
+    </section>
   );
 }
 
 /**
  * 配送プロファイルの案内カード（ロケーション設定の下に表示）
- * 「配送対応」「ローカルデリバリー対応」は Shopify の配送設定で決まる旨と、配送設定を開くボタン
+ * 「配送できる」「ローカルデリバリーできる」は Shopify の配送設定で決まる旨と、配送設定を開くボタン
  */
 function DeliveryProfileCard({ shop }) {
   const deliverySettingsUrl = shop ? `https://${shop}/admin/settings/shipping` : null;
   return (
-    <div
-      style={{
-        marginBottom: "16px",
-        padding: "16px",
-        background: "#fff",
-        borderRadius: "8px",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-        borderLeft: "4px solid #008060",
-      }}
-    >
-      <div style={{ marginBottom: "8px", fontSize: "14px", fontWeight: 600, color: "#6d7175" }}>
-        「配送対応」「ローカルデリバリー対応」について
-      </div>
-      <div style={{ marginBottom: "12px", fontSize: "14px", color: "#6d7175", lineHeight: 1.5 }}>
-        ロケーション一覧の「配送対応」「ローカルデリバリー対応」は、Shopify の
-        <strong style={{ color: "#202223" }}> 配送プロファイル</strong>
-        の設定から取得しています。ロケーションをプロファイルのロケーショングループに割り当て、ゾーン（例：通常配送は「アジア」、ローカルデリバリーは「Local Delivery」や「東京都」など）を作成すると反映されます。並び順の「配送対応を優先」「ローカルデリバリーを優先」も同じ設定を使います。
-      </div>
-      <div style={{ marginBottom: "12px", fontSize: "13px", color: "#6d7175", lineHeight: 1.5 }}>
-        <strong style={{ color: "#202223" }}>手順の例：</strong>
-        設定 → 配送と配達 → 配送プロファイルでロケーションを追加し、該当するゾーンを設定してください。ローカルデリバリーの場合は、ゾーン名に「Local delivery」「ローカル」「東京都」などが含まれると「ローカルデリバリー対応」と表示されます。
-      </div>
+    <section className="Admin-home-card">
+      <div className="Admin-title">配送とローカルデリバリーの表示</div>
+      <p className="Admin-note" style={{ margin: "0 0 8px" }}>
+        ロケーション一覧の「配送できる」「ローカルデリバリーできる」は、Shopify の配送プロファイルの設定から読み取ります。並び順の「配送できるロケーションを先に」なども同じ設定を使います。
+      </p>
+      <p className="Admin-note" style={{ margin: "0 0 12px" }}>
+        設定 → 配送と配達 → 配送プロファイルで、ロケーションを足してゾーンを作ると出ます。ゾーン名に「Local delivery」「ローカル」「東京都」などが入ると、ローカルデリバリーとみなします。
+      </p>
       {deliverySettingsUrl && (
-        <a
-          href={deliverySettingsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: "inline-block",
-            padding: "8px 16px",
-            fontSize: "14px",
-            fontWeight: 500,
-            color: "#fff",
-            background: "#2c6ecb",
-            borderRadius: "6px",
-            textDecoration: "none",
-          }}
-        >
-          配送設定を開く
+        <a href={deliverySettingsUrl} target="_blank" rel="noopener noreferrer" className="Admin-secondary">
+          配送の設定を開く
         </a>
       )}
-    </div>
-  );
-}
-
-/** POS Stock の SummaryCard に準拠：タイトル＋子要素 */
-function SummaryCard({ title, children, style = {} }) {
-  return (
-    <div
-      style={{
-        padding: "16px",
-        background: "#fff",
-        borderRadius: "8px",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-        ...style,
-      }}
-    >
-      <div style={{ marginBottom: "8px", fontSize: "14px", fontWeight: 600, color: "#6d7175" }}>
-        {title}
-      </div>
-      {children}
-    </div>
+    </section>
   );
 }
 
 /**
- * /app の Home 画面（POS Stock のカード構成に準拠：プラン・ロケーション数＋導入ステップ）
+ * /app の Home 画面（UI ルールの形2: 左に手順、右に要約。スマホでは要約が上）
  */
 export default function AppIndex() {
   const { shop } = useLoaderData();
@@ -138,83 +65,60 @@ export default function AppIndex() {
   const isDevelopmentStore = shopPlan?.isDevelopmentStore ?? false;
   const isInhouse = distribution === "inhouse";
   const showBillingNote = !isInhouse && isDevelopmentStore;
+  // 主ボタン（黒）は 1 画面に 1 つ（4章）。プランを選ぶ前はプランの選択、選んだあとはロケーション設定
+  const needsPlan = !isInhouse && !plan;
 
   const planLabel =
     plan === "pro"
       ? "Pro"
       : plan === "lite"
         ? "Lite（7日間トライアル中）"
-        : "プランが選択されていません";
+        : "まだ選んでいません";
 
   return (
     <s-page heading="ホーム">
-      <style>{`
-        .HomePage-layout {
-          padding: 16px;
-          display: flex;
-          gap: 24px;
-          flex-wrap: wrap;
-          max-width: 1200px;
-        }
-        .HomePage-summary { flex: 0 1 320px; min-width: 260px; }
-        .HomePage-steps { flex: 1 1 60%; min-width: 280px; }
-        @media (max-width: 767px) {
-          .HomePage-layout { flex-direction: column; }
-          .HomePage-summary { order: 1; flex: 1 1 100%; min-width: 0; width: 100%; }
-          .HomePage-steps { order: 2; flex: 1 1 100%; min-width: 0; width: 100%; }
-        }
-        @media (min-width: 768px) {
-          .HomePage-steps { order: 1; }
-          .HomePage-summary { order: 2; }
-        }
-      `}</style>
-      <div className="HomePage-layout">
-        <div className="HomePage-summary">
-          <SummaryCard title="現在の料金プラン" style={{ marginBottom: "16px" }}>
-            <div style={{ marginBottom: "8px", fontSize: "18px", fontWeight: 700, color: "#202223" }}>
-              {planLabel}
-            </div>
-            {!isInhouse && !plan && (
-              <Link to="/app/plan" style={{ fontSize: "14px", color: "#2c6ecb" }}>
-                料金プランを選択する
-              </Link>
-            )}
-            {!isInhouse && plan === "lite" && (
-              <Link to="/app/plan" style={{ fontSize: "14px", color: "#2c6ecb" }}>
-                アップグレードして全機能を使いましょう
-              </Link>
-            )}
-            {isInhouse && (
-              <span style={{ fontSize: "14px", color: "#6d7175" }}>
-                全機能をご利用いただけます
-              </span>
-            )}
-            {showBillingNote && (
-              <span style={{ fontSize: "14px", color: "#6d7175", display: "block", marginTop: "4px" }}>
-                開発ストアのため課金は発生しません
-              </span>
-            )}
-          </SummaryCard>
+      <div className="Admin-body">
+        <div className="Admin-home">
+          <div className="Admin-home-main">
+            <StepCard
+              title="1. ロケーション設定"
+              description="商品ページに出すロケーションと、その名前・並び順を決めます。"
+              action={
+                needsPlan
+                  ? <SecondaryLink to="/app/locations">ロケーション設定を開く</SecondaryLink>
+                  : <PrimaryLink to="/app/locations">ロケーション設定を開く</PrimaryLink>
+              }
+            />
+            <DeliveryProfileCard shop={shop} />
+            <StepCard
+              title="2. 在庫表示設定"
+              description="在庫マーク（◯△✕）、在庫数の出し方、在庫の状態の言葉などを決めます。"
+              action={<SecondaryLink to="/app/settings">在庫表示設定を開く</SecondaryLink>}
+            />
+          </div>
+          <div className="Admin-home-side">
+            <section className="Admin-home-card">
+              <div className="Admin-kicker">今の料金プラン</div>
+              <div className="Admin-figure" style={{ marginBottom: 8 }}>{planLabel}</div>
+              {!isInhouse && !plan && <PrimaryLink to="/app/plan">料金プランを選ぶ</PrimaryLink>}
+              {!isInhouse && plan === "lite" && (
+                <>
+                  <p className="Admin-note" style={{ margin: "0 0 8px" }}>Pro にすると、すべての機能を使えます。</p>
+                  <SecondaryLink to="/app/plan">料金プランを見る</SecondaryLink>
+                </>
+              )}
+              {isInhouse && <p className="Admin-note" style={{ margin: 0 }}>すべての機能を使えます。</p>}
+              {showBillingNote && (
+                <p className="Admin-note" style={{ margin: "8px 0 0" }}>開発ストアなので、料金はかかりません。</p>
+              )}
+            </section>
 
-          <SummaryCard title="ロケーション数">
-            <span style={{ fontSize: "18px", fontWeight: 700, color: "#202223" }}>{locationsCount}</span>
-            <span style={{ marginLeft: "4px", fontSize: "14px", color: "#6d7175" }}>ロケーション</span>
-          </SummaryCard>
-        </div>
-        <div className="HomePage-steps">
-          <StepCard
-            title="1. ロケーション設定"
-            description="各ロケーションの「公開名」「並び順」「表示／非表示」をまとめて管理します。店舗名の表示順や、一覧に出したくないロケーションの制御を行います。"
-            buttonLabel="ロケーション設定を開く"
-            to="/app/locations"
-          />
-          <DeliveryProfileCard shop={shop} />
-          <StepCard
-            title="2. 在庫表示設定"
-            description="在庫マーク（◯△✕）、並び順、在庫数の表示ルール、在庫ステータスのラベル、ロケーション名クリック時の動作など、在庫表示ロジックをまとめて管理する画面です。"
-            buttonLabel="在庫表示設定を開く"
-            to="/app/settings"
-          />
+            <section className="Admin-home-card">
+              <div className="Admin-kicker">ロケーションの数</div>
+              <span className="Admin-figure">{locationsCount}</span>
+              <span className="Admin-note" style={{ marginLeft: 4 }}>か所</span>
+            </section>
+          </div>
         </div>
       </div>
     </s-page>
