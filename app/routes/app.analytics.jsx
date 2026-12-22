@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { useLoaderData, useOutletContext } from "react-router";
-import { PickList, PrimaryLink } from "../components/admin-ui";
+import { AdminBlock, PickList, PrimaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { getAnalyticsDailyData } from "../analytics.server";
 
@@ -107,9 +107,9 @@ export default function AppAnalytics() {
       <s-page heading="分析">
         <div className="Admin-body">
           <div className="Admin-card" style={{ maxWidth: "560px" }}>
-            <div className="Admin-title">分析は Pro プランでご利用いただけます</div>
+            <div className="Admin-title">分析は Pro プランで使えます</div>
             <p className="Admin-note" style={{ margin: "0 0 16px" }}>
-              エリア表示回数・近隣店舗クリック・店舗受け取りボタンクリックなどの分析機能は、Pro プランにアップグレードするとご利用できます。
+              エリアの表示や、近隣店舗・店舗受け取りボタンのクリックの数を見られます。Pro プランにすると使えます。
             </p>
             {/* 文字だけのリンクにせず、共通のボタンにする（UI ルール v1.1 4章） */}
             <PrimaryLink to="/app/plan">料金プランを見る</PrimaryLink>
@@ -221,156 +221,141 @@ export default function AppAnalytics() {
 
   return (
     <s-page heading="分析">
-      <div className="Admin-body" style={{ paddingBottom: "40px" }}>
-        <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap" }}>
-          {/* 左: フィルター */}
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div className="Admin-title">分析</div>
-            <p className="Admin-note" style={{ margin: "0 0 16px" }}>
-              期間とロケーションで絞り込みます。選択したロケーションの合計が「近隣店舗クリック数」「店舗受け取りボタンクリック数」になります。
-            </p>
-            <div className="Admin-card">
-              <div className="Admin-title" style={{ marginBottom: 12 }}>フィルター</div>
-              <div className="Admin-field-label" style={{ marginBottom: 8 }}>表示期間</div>
-              {/* 期間の欄は同じ幅にする（9章）。日付欄は共通の CSS で枠からはみ出さない（13章） */}
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 8, marginBottom: 16 }}>
-                <input
-                  type="date"
-                  className="Admin-input"
-                  aria-label="開始日"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-                <span className="Admin-note">〜</span>
-                <input
-                  type="date"
-                  className="Admin-input"
-                  aria-label="終了日"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
-              <div className="Admin-field-label" style={{ marginBottom: 8 }}>ロケーション（複数選択可）</div>
-              {/* 検索付きの選択リスト（6章）。空＝全て、は今までと同じ */}
-              <PickList
-                label="ロケーション"
-                allLabel="全て"
-                items={locations.map((loc) => ({ id: loc.id, name: loc.name }))}
-                value={[...selectedLocationIds]}
-                onChange={(ids) => setSelectedLocationIds(new Set(ids))}
-              />
-            </div>
+      <div className="Admin-body">
+        {/* 形3（カード1列、見出しと説明はカードの中）。上に絞り込み、下に表（2章） */}
+        {/* 見た目は AdminBlock wide と同じカード。PickList の行が Admin-form の label の余白で高くならないよう、Admin-form の外に置く */}
+        <section className="Admin-card" style={{ marginBottom: 16 }}>
+          <div className="Admin-card-head">
+            <div className="Admin-title">絞り込み</div>
+            <div className="Admin-note">期間とロケーションで絞り込みます。「近隣店舗のクリック」「店舗受け取りボタンのクリック」は、選んだロケーションの合計です。</div>
           </div>
+          <div className="Admin-field-label" style={{ marginBottom: 8 }}>期間</div>
+          {/* 期間の欄は同じ幅にする（9章）。日付欄は共通の CSS で枠からはみ出さない（13章） */}
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 8, marginBottom: 16, maxWidth: 420 }}>
+            <input
+              type="date"
+              className="Admin-input"
+              aria-label="開始日"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+            <span className="Admin-note">〜</span>
+            <input
+              type="date"
+              className="Admin-input"
+              aria-label="終了日"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
+          <div className="Admin-field-label" style={{ marginBottom: 8 }}>ロケーション（いくつでも選べます）</div>
+          {/* 検索付きの選択リスト（6章）。空＝すべて、は今までと同じ */}
+          <PickList
+            label="ロケーション"
+            allLabel="すべて"
+            items={locations.map((loc) => ({ id: loc.id, name: loc.name }))}
+            value={[...selectedLocationIds]}
+            onChange={(ids) => setSelectedLocationIds(new Set(ids))}
+          />
+        </section>
 
-          {/* 右: 表 + CSV */}
-          <div style={{ flex: "1 1 400px", minWidth: 0, width: "100%" }}>
-            <div className="Admin-card" style={{ overflow: "hidden" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  marginBottom: 12,
-                }}
-              >
-                <span className="Admin-note">
-                  表示: {filteredLocations.length} ロケーション
-                </span>
-                {/* 書き出しは白いボタン（4章） */}
-                <button type="button" className="Admin-secondary" onClick={handleDownloadCSV}>
-                  CSV を書き出す
-                </button>
-              </div>
-
-              {dailyData.length === 0 ? (
-                // 絞り込みの結果が空のときは文字だけ（5章）。開発の予定の文言はストアに出さない（10章）
-                <p className="Admin-note" style={{ padding: "24px 8px", textAlign: "center", margin: 0 }}>
-                  指定期間にデータがありません。
-                </p>
-              ) : (
-                <div className="History-scroll">
-                  {/* スマホは 1 件 1 枚のカード、数値は右寄せ（8章） */}
-                  <table className="History-table">
-                    <thead>
-                      <tr>
-                        <th>日付</th>
-                        <th className="History-num">エリア表示回数</th>
-                        <th className="History-num">近隣店舗クリック数</th>
-                        {filteredLocations.map((loc) => (
-                          <th key={loc.id} className="History-num">{loc.name} 表示</th>
-                        ))}
-                        <th className="History-num">店舗受け取りボタンクリック数</th>
-                        {filteredLocations.map((loc) => (
-                          <th key={loc.id} className="History-num">{loc.name} クリック</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr style={{ background: "#fafbfb", fontWeight: 600 }}>
-                        <td data-label="日付" className="History-keep" style={cell}>合計</td>
-                        <td data-label="エリア表示回数" className="History-num" style={cell}>
-                          {totals.areaDisplayCount}
+        <AdminBlock
+          wide
+          title="日ごとの数"
+          description={`${filteredLocations.length} か所のロケーションの数です。`}
+          action={
+            // 書き出しは白いボタン（4章）
+            <button type="button" className="Admin-secondary" onClick={handleDownloadCSV}>
+              <s-icon type="export" />
+              CSV を書き出す
+            </button>
+          }
+        >
+          {dailyData.length === 0 ? (
+            // 絞り込みの結果が空のときは文字だけ（5章）。開発の予定の文言はストアに出さない（10章）
+            <p className="Admin-note" style={{ padding: "24px 8px", textAlign: "center", margin: 0 }}>
+              この期間の数はありません。
+            </p>
+          ) : (
+            <div className="History-scroll">
+              {/* スマホは 1 件 1 枚のカード、数値は右寄せ（8章） */}
+              <table className="History-table">
+                <thead>
+                  <tr>
+                    <th>日付</th>
+                    <th className="History-num">エリアの表示</th>
+                    <th className="History-num">近隣店舗のクリック</th>
+                    {filteredLocations.map((loc) => (
+                      <th key={loc.id} className="History-num">{loc.name} 表示</th>
+                    ))}
+                    <th className="History-num">店舗受け取りボタンのクリック</th>
+                    {filteredLocations.map((loc) => (
+                      <th key={loc.id} className="History-num">{loc.name} クリック</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ background: "#fafbfb", fontWeight: 600 }}>
+                    <td data-label="日付" className="History-keep" style={cell}>合計</td>
+                    <td data-label="エリアの表示" className="History-num" style={cell}>
+                      {totals.areaDisplayCount}
+                    </td>
+                    <td data-label="近隣店舗のクリック" className="History-num" style={cell}>
+                      {nearbyClickTotal}
+                    </td>
+                    {filteredLocations.map((loc) => (
+                      <td key={loc.id} data-label={`${loc.name} 表示`} className="History-num" style={cell}>
+                        {totals.nearbyDisplayByLocation[loc.id] ?? 0}
+                      </td>
+                    ))}
+                    <td data-label="店舗受け取りボタンのクリック" className="History-num" style={cell}>
+                      {orderPickClickTotal}
+                    </td>
+                    {filteredLocations.map((loc) => (
+                      <td key={loc.id} data-label={`${loc.name} クリック`} className="History-num" style={cell}>
+                        {totals.orderPickByLocation[loc.id] ?? 0}
+                      </td>
+                    ))}
+                  </tr>
+                  {dailyData.map((row) => {
+                    const rowNearby = filteredLocations.reduce(
+                      (s, loc) => s + (row.nearbyDisplayByLocation?.[loc.id] ?? 0),
+                      0
+                    );
+                    const rowOrderPick = filteredLocations.reduce(
+                      (s, loc) => s + (row.orderPickByLocation?.[loc.id] ?? 0),
+                      0
+                    );
+                    return (
+                      <tr key={row.date}>
+                        <td data-label="日付" className="History-keep" style={cell}>
+                          {formatDisplayDate(row.date)}
                         </td>
-                        <td data-label="近隣店舗クリック数" className="History-num" style={cell}>
-                          {nearbyClickTotal}
+                        <td data-label="エリアの表示" className="History-num" style={cell}>
+                          {row.areaDisplayCount ?? 0}
                         </td>
+                        <td data-label="近隣店舗のクリック" className="History-num" style={cell}>{rowNearby}</td>
                         {filteredLocations.map((loc) => (
                           <td key={loc.id} data-label={`${loc.name} 表示`} className="History-num" style={cell}>
-                            {totals.nearbyDisplayByLocation[loc.id] ?? 0}
+                            {row.nearbyDisplayByLocation?.[loc.id] ?? 0}
                           </td>
                         ))}
-                        <td data-label="店舗受け取りボタンクリック数" className="History-num" style={cell}>
-                          {orderPickClickTotal}
+                        <td data-label="店舗受け取りボタンのクリック" className="History-num" style={cell}>
+                          {rowOrderPick}
                         </td>
                         {filteredLocations.map((loc) => (
                           <td key={loc.id} data-label={`${loc.name} クリック`} className="History-num" style={cell}>
-                            {totals.orderPickByLocation[loc.id] ?? 0}
+                            {row.orderPickByLocation?.[loc.id] ?? 0}
                           </td>
                         ))}
                       </tr>
-                      {dailyData.map((row) => {
-                        const rowNearby = filteredLocations.reduce(
-                          (s, loc) => s + (row.nearbyDisplayByLocation?.[loc.id] ?? 0),
-                          0
-                        );
-                        const rowOrderPick = filteredLocations.reduce(
-                          (s, loc) => s + (row.orderPickByLocation?.[loc.id] ?? 0),
-                          0
-                        );
-                        return (
-                          <tr key={row.date}>
-                            <td data-label="日付" className="History-keep" style={cell}>
-                              {formatDisplayDate(row.date)}
-                            </td>
-                            <td data-label="エリア表示回数" className="History-num" style={cell}>
-                              {row.areaDisplayCount ?? 0}
-                            </td>
-                            <td data-label="近隣店舗クリック数" className="History-num" style={cell}>{rowNearby}</td>
-                            {filteredLocations.map((loc) => (
-                              <td key={loc.id} data-label={`${loc.name} 表示`} className="History-num" style={cell}>
-                                {row.nearbyDisplayByLocation?.[loc.id] ?? 0}
-                              </td>
-                            ))}
-                            <td data-label="店舗受け取りボタンクリック数" className="History-num" style={cell}>
-                              {rowOrderPick}
-                            </td>
-                            {filteredLocations.map((loc) => (
-                              <td key={loc.id} data-label={`${loc.name} クリック`} className="History-num" style={cell}>
-                                {row.orderPickByLocation?.[loc.id] ?? 0}
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
+          )}
+        </AdminBlock>
       </div>
     </s-page>
   );
