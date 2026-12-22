@@ -3,17 +3,20 @@
 import { useLoaderData, useOutletContext } from "react-router";
 import { PrimaryLink, SecondaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
+import { buildThemeAppBlockDeepLink } from "../utils/themeDeepLink.js";
 
 /**
  * Home 画面用 loader
  * - セッション確認（未ログインなら Shopify 側へリダイレクト）
- * - shop ドメインだけ UI に渡しておく（表示に使いたいとき用）
+ * - shop ドメインと、テーマエディタを開く URL を渡す
  */
 export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
 
   return {
     shop: session.shop, // 例: "location-stock-indicator.myshopify.com"
+    // eslint-disable-next-line no-undef
+    themeDeepLinkUrl: buildThemeAppBlockDeepLink(session.shop, process.env.SHOPIFY_API_KEY),
   };
 }
 
@@ -53,10 +56,34 @@ function DeliveryProfileCard({ shop }) {
 }
 
 /**
+ * 3. テーマにブロックを足す案内（App Store 要件 5.1.3: 設定の手順とテーマエディタへのリンク）
+ * URL を作れないとき（SHOPIFY_API_KEY が無い等）は、手で足す手順だけを出す。
+ * 主ボタン（黒）は 1 画面に 1 つなので、ここは白いボタン（4章）
+ */
+function ThemeBlockSetupCard({ deepLinkUrl }) {
+  return (
+    <section className="Admin-home-card">
+      <div className="Admin-title">3. テーマにブロックを追加</div>
+      <p className="Admin-note" style={{ margin: "0 0 8px" }}>
+        商品ページに「Location stock indicator」ブロックを追加すると、ロケーション別の在庫が表示されます。テーマエディタで位置を確かめてから、テーマを保存してください。
+      </p>
+      <p className="Admin-note" style={{ margin: deepLinkUrl ? "0 0 12px" : 0 }}>
+        手で追加するとき: オンラインストア → テーマ → カスタマイズ → 商品ページ → 「アプリ」から「Location stock indicator」を追加して保存します。
+      </p>
+      {deepLinkUrl && (
+        <a href={deepLinkUrl} target="_blank" rel="noopener noreferrer" className="Admin-secondary">
+          テーマエディタを開く
+        </a>
+      )}
+    </section>
+  );
+}
+
+/**
  * /app の Home 画面（UI ルールの形2: 左に手順、右に要約。スマホでは要約が上）
  */
 export default function AppIndex() {
-  const { shop } = useLoaderData();
+  const { shop, themeDeepLinkUrl } = useLoaderData();
   const outletContext = useOutletContext();
   const shopPlan = outletContext?.shopPlan ?? null;
   const distribution = shopPlan?.distribution;
@@ -95,6 +122,7 @@ export default function AppIndex() {
               description="在庫マーク（◯△✕）、在庫数の出し方、在庫の状態の言葉などを決めます。"
               action={<SecondaryLink to="/app/settings">在庫表示設定を開く</SecondaryLink>}
             />
+            <ThemeBlockSetupCard deepLinkUrl={themeDeepLinkUrl} />
           </div>
           <div className="Admin-home-side">
             <section className="Admin-home-card">
