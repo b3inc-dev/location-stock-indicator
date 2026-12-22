@@ -11,6 +11,14 @@
     if (p) console.warn("[location-stock] App Proxy URL の形が違うので既定を使います（/apps/… の形で入れてください）");
     return DEFAULT_PROXY_PATH;
   }
+  // お店が管理画面で入れた文を HTML に入れるときに使う（< > & " をそのまま字として出す）
+  function escText(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  // 管理画面の欄が空のときは既定の文を使う
+  function textOr(v, fallback) {
+    return typeof v === "string" && v.trim() ? v.trim() : fallback;
+  }
   function readBoot(el) {
     try { return JSON.parse(el.textContent || "{}"); } catch (e) { return null; }
   }
@@ -84,7 +92,9 @@
           bodyEl.style.display = bodyText ? "" : "none";
         }
         var st = buildOrderPickButtonStyle();
-        act.innerHTML = '<a href="/cart" class="lsi-cart-m-btn" style="' + st + '">カートを見る</a><button type="button" class="lsi-cart-m-btn" style="' + st + '">買い物を続ける</button>';
+        var cartLabel = escText(textOr(settings.orderPickModalCartLabel, "カートを見る"));
+        var continueLabel = escText(textOr(settings.orderPickModalContinueLabel, "買い物を続ける"));
+        act.innerHTML = '<a href="/cart" class="lsi-cart-m-btn" style="' + st + '">' + cartLabel + '</a><button type="button" class="lsi-cart-m-btn" style="' + st + '">' + continueLabel + '</button>';
         var btn = act.querySelector("button");
         function closeM() {
           m.classList.remove("is-visible");
@@ -244,6 +254,13 @@
         nearbyOtherCollapsible: false,
         nearbyHeading: "",
         nearbyOtherHeading: "",
+        // 近隣店舗の文とポップアップのボタン（空＝既定の文。段 2）
+        nearbyIntroMessage: "",
+        nearbyLoadingMessage: "",
+        nearbyUnavailableMessage: "",
+        nearbyNotFoundMessage: "",
+        orderPickModalCartLabel: "",
+        orderPickModalContinueLabel: "",
         showOrderPickButton: false,
         orderPickButtonLabel: "この店舗で受け取る",
         orderPickAddingLabel: "",
@@ -877,7 +894,7 @@
         }
 
         var nearbyBodyId = "";
-        var nearbyInitMsg = "位置情報をONに設定した後、ご利用いただけます。";
+        var nearbyInitMsg = escText(textOr(settings.nearbyIntroMessage, "位置情報をONに設定した後、ご利用いただけます。"));
         if (settings.nearbyFirstEnabled && opts.hasCoordsForNearby) {
           nearbyBodyId = root.id + "-nearby-body";
         }
@@ -1129,9 +1146,9 @@
           if (!loaded) {
             loaded = true;
             toggleNearbyBody();
-            body.innerHTML = "<span>位置情報を取得中...</span>";
+            body.innerHTML = "<span>" + escText(textOr(settings.nearbyLoadingMessage, "位置情報を取得中...")) + "</span>";
             if (typeof navigator === "undefined" || !navigator.geolocation) {
-              showBodyError("位置情報を利用できません。条件に該当する店舗が見つかりませんでした。");
+              showBodyError(escText(textOr(settings.nearbyUnavailableMessage, "位置情報を利用できません。条件に該当する店舗が見つかりませんでした。")));
               return;
             }
             navigator.geolocation.getCurrentPosition(
@@ -1139,14 +1156,14 @@
                 var byDistance = sortByDistance(nearbyStocks, pos.coords.latitude, pos.coords.longitude);
                 var nearest = byDistance[0];
                 if (!nearest) {
-                  showBodyError("条件に該当する店舗が見つかりませんでした。");
+                  showBodyError(escText(textOr(settings.nearbyNotFoundMessage, "条件に該当する店舗が見つかりませんでした。")));
                   return;
                 }
                 fillBodyWithNearest(nearest);
                 sendAnalyticsEvent("nearby_click", { locationIds: nearest.locationId ? [nearest.locationId] : [] });
               },
               function () {
-                showBodyError("位置情報を利用できません。条件に該当する店舗が見つかりませんでした。");
+                showBodyError(escText(textOr(settings.nearbyUnavailableMessage, "位置情報を利用できません。条件に該当する店舗が見つかりませんでした。")));
               },
               { timeout: 5000, maximumAge: 60000, enableHighAccuracy: true }
             );
@@ -1347,6 +1364,9 @@
               if (typeof f.regionUnsetLabel === "string") {
                 settings.regionUnsetLabel = f.regionUnsetLabel.trim() || "その他";
               }
+              ["nearbyIntroMessage", "nearbyLoadingMessage", "nearbyUnavailableMessage", "nearbyNotFoundMessage", "orderPickModalCartLabel", "orderPickModalContinueLabel"].forEach(function (k) {
+                if (typeof f[k] === "string") settings[k] = f[k].trim();
+              });
               if (typeof f.nearbyOtherHeading === "string") {
                 settings.nearbyOtherHeading = f.nearbyOtherHeading.trim();
               }
