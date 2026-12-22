@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { useLoaderData, useOutletContext } from "react-router";
-import { AdminBlock, PickList, PrimaryLink } from "../components/admin-ui";
+import { AdminBlock, PickList, PrimaryLink, StatusBanner } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { getAnalyticsDailyData } from "../analytics.server";
 
@@ -154,6 +154,15 @@ export default function AppAnalytics() {
     return t;
   }, [dailyData]);
 
+  // 1 日分の記録の上限のため、ロケーション別に足せなかった件数（黙って捨てずに画面に出す）
+  const sizeLimitSkipped = useMemo(() => {
+    const days = dailyData.filter((row) => (row.sizeLimitSkippedCount ?? 0) > 0);
+    return {
+      count: days.reduce((sum, row) => sum + row.sizeLimitSkippedCount, 0),
+      days: days.map((row) => formatDisplayDate(row.date)),
+    };
+  }, [dailyData]);
+
   // 選択ロケーションのみの合計：近隣店舗クリック数・店舗受け取りボタンクリック数（合計行用）
   const nearbyClickTotal = useMemo(() => {
     return filteredLocations.reduce((sum, loc) => sum + (totals.nearbyDisplayByLocation[loc.id] ?? 0), 0);
@@ -222,6 +231,12 @@ export default function AppAnalytics() {
   return (
     <s-page heading="分析">
       <div className="Admin-body">
+        {/* お知らせ枠は画面の上に 1 つだけ（5章） */}
+        {sizeLimitSkipped.count > 0 && (
+          <StatusBanner tone="warning" heading="ロケーション別の数の一部を保存できませんでした">
+            {sizeLimitSkipped.days.join("・")} は、1 日分の記録の上限（Shopify の 128KB）に届いたため、ロケーション別の数 {sizeLimitSkipped.count} 件を足していません。エリア表示回数などの合計の数は保存しています。続くときはお問い合わせください。
+          </StatusBanner>
+        )}
         {/* 形3（カード1列、見出しと説明はカードの中）。上に絞り込み、下に表（2章） */}
         {/* 見た目は AdminBlock wide と同じカード。PickList の行が Admin-form の label の余白で高くならないよう、Admin-form の外に置く */}
         <section className="Admin-card" style={{ marginBottom: 16 }}>
