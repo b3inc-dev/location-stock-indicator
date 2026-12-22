@@ -68,12 +68,17 @@ export default function AppIndex() {
   // 主ボタン（黒）は 1 画面に 1 つ（4章）。プランを選ぶ前はプランの選択、選んだあとはロケーション設定
   const needsPlan = !isInhouse && !plan;
 
-  const planLabel =
-    plan === "pro"
-      ? "Pro"
-      : plan === "lite"
-        ? "Lite（7日間トライアル中）"
-        : "まだ選んでいません";
+  // 契約の状態を Shopify から読めなかったとき（#48）
+  const planCheckFailed = !isInhouse && shopPlan?.planCheckFailed === true;
+  const planLabel = isInhouse
+    ? "Pro"
+    : planCheckFailed
+      ? "契約の状態を確認できませんでした"
+      : plan === "pro"
+        ? "Pro"
+        : plan === "lite"
+          ? "Lite"
+          : "まだ選んでいません";
 
   return (
     <s-page heading="ホーム">
@@ -100,7 +105,9 @@ export default function AppIndex() {
             <section className="Admin-home-card">
               <div className="Admin-kicker">今の料金プラン</div>
               <div className="Admin-figure" style={{ marginBottom: 8 }}>{planLabel}</div>
-              {!isInhouse && !plan && <PrimaryLink to="/app/plan">料金プランを選ぶ</PrimaryLink>}
+              {!isInhouse && !plan && (
+                <PrimaryLink to="/app/plan">{planCheckFailed ? "料金プランの画面で確かめる" : "料金プランを選ぶ"}</PrimaryLink>
+              )}
               {!isInhouse && plan === "lite" && (
                 <>
                   <p className="Admin-note" style={{ margin: "0 0 8px" }}>Pro にすると、すべての機能を使えます。</p>
@@ -109,7 +116,7 @@ export default function AppIndex() {
               )}
               {isInhouse && <p className="Admin-note" style={{ margin: 0 }}>すべての機能を使えます。</p>}
               {showBillingNote && (
-                <p className="Admin-note" style={{ margin: "8px 0 0" }}>開発ストアなので、料金はかかりません。</p>
+                <p className="Admin-note" style={{ margin: "8px 0 0" }}>開発ストアはテスト課金なので、請求されません。</p>
               )}
             </section>
 

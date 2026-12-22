@@ -5,6 +5,7 @@ import { useLoaderData, useFetcher } from "react-router";
 import { SaveBar as AppSaveBar } from "@shopify/app-bridge-react";
 import { AdminBlock, StatusBanner, SuccessToast } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
+import { adminWritePlanBlock } from "../utils/shopPlan.server.js";
 
 // shop の location_stock.config を読むクエリ
 const SHOP_CONFIG_QUERY = `#graphql
@@ -161,6 +162,10 @@ export async function action({ request }) {
   const { admin, session } = await authenticate.admin(request);
   const shop = session?.shop ?? "(unknown)";
   const formData = await request.formData();
+
+  // 公開用: 未契約・契約を読めない・Lite の上限超えのときは保存しない（自社用は通す）
+  const planBlock = await adminWritePlanBlock(admin, session?.shop);
+  if (planBlock) return planBlock;
 
   // 閾値
   const outOfStockMaxRaw = formData.get("threshold_out_of_stock_max");
