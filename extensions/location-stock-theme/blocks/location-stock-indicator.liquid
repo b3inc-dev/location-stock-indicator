@@ -4,7 +4,8 @@
     config: block.settings,
     root_id: block.id
   %}
-{% else %}
+{% elsif request.design_mode %}
+  {%- comment -%} 商品ページ以外に置いたときの案内は、テーマエディターの中だけで出す（お客様には出さない） {%- endcomment -%}
   <p>このブロックは商品ページでのみ表示されます。</p>
 {% endif %}
 
