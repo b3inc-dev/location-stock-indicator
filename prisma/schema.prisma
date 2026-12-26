@@ -37,3 +37,16 @@ model Session {
   refreshToken        String?
   refreshTokenExpires DateTime?
 }
+
+// 分析の日ごとの回数（docs/ANALYTICS_RMW_AND_I18N.md 1.1 の案 B）。
+// metric: area_display / nearby_click / nearby_display / order_pick_click / order_pick
+// locationId: 店舗ごとの回数のときだけ入れる（全体の回数は空文字）
+model AnalyticsDaily {
+  shop       String
+  date       String
+  metric     String
+  locationId String @default("")
+  count      Int    @default(0)
+
+  @@id([shop, date, metric, locationId])
+}

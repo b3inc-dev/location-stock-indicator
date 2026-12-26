@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { conflictBackoffMs, recordAnalyticsEvent } from "./analytics.server.js";
+import { conflictBackoffMs, getAnalyticsDailyData, recordAnalyticsEvent } from "./analytics.server.js";
 
 const date = "2026-01-15";
 function internalError() {
@@ -81,4 +81,51 @@ test("a month that is always stale gives up after a bounded number of writes", a
 test("the wait grows with each conflict and stays short", () => {
   assert.deepEqual([0, 1, 2, 3].map((n) => conflictBackoffMs(n, () => 0)), [20, 40, 80, 160]);
   assert.deepEqual([0, 1, 2, 3].map((n) => conflictBackoffMs(n, () => 1)), [40, 80, 160, 320]);
+});
+
+test("analytics screen adds DB counts to the metafield counts (switch day stays exact)", async () => {
+  const month = {
+    "2026-12-24": { areaDisplayCount: 3 },
+    "2026-12-26": { areaDisplayCount: 1 },
+  };
+  const admin = {
+    async graphql(_query, { variables }) {
+      const metafield = variables.key === "analytics_2026_12"
+        ? { value: JSON.stringify(month), compareDigest: "d" }
+        : null;
+      return { json: async () => ({ data: { shop: { metafield } } }) };
+    },
+  };
+  const db = {
+    analyticsDaily: {
+      async findMany({ where }) {
+        assert.equal(where.shop, "a.myshopify.com");
+        return [{ date: "2026-12-26", metric: "area_display", locationId: "", count: 7 }];
+      },
+    },
+  };
+  const rows = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31", { db, shop: "a.myshopify.com" });
+  assert.deepEqual(rows.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 8]]);
+  const metafieldOnly = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31");
+  assert.deepEqual(metafieldOnly.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 1]]);
+});
+
+test("analytics screen still shows metafield counts when the DB cannot be read", async () => {
+  const admin = {
+    async graphql(_query, { variables }) {
+      const metafield = variables.key === "analytics_2026_12"
+        ? { value: JSON.stringify({ "2026-12-24": { areaDisplayCount: 3 } }), compareDigest: "d" }
+        : null;
+      return { json: async () => ({ data: { shop: { metafield } } }) };
+    },
+  };
+  const db = { analyticsDaily: { async findMany() { throw new Error("db down"); } } };
+  const quietError = console.error;
+  console.error = () => {};
+  try {
+    const rows = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31", { db, shop: "a.myshopify.com" });
+    assert.deepEqual(rows.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3]]);
+  } finally {
+    console.error = quietError;
+  }
 });
