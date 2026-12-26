@@ -19,6 +19,16 @@ import { classifyAppProxyThrown } from "../utils/appProxyThrown.js";
 /** 配送フラグ短命キャッシュ（ms）— Admin API 連打緩和 */
 const DELIVERY_FLAGS_TTL_MS = 60_000;
 
+// 管理画面で変えられるストアフロントの文（空＝テーマの JS の既定の文）
+const STOREFRONT_TEXT_KEYS = [
+  "nearbyIntroMessage",
+  "nearbyLoadingMessage",
+  "nearbyUnavailableMessage",
+  "nearbyNotFoundMessage",
+  "orderPickModalCartLabel",
+  "orderPickModalContinueLabel",
+];
+
 /**
  * バリアント在庫 + ショップメタフィールド(location_stock.config) をまとめて取得
  * location に localPickupSettingsV2 を含め、店舗受け取り対応の有無を判定する
@@ -471,6 +481,13 @@ function buildGlobalConfig(raw) {
       nearbyOtherCollapsible: false,
       nearbyHeading: "",
       nearbyOtherHeading: "",
+      // 近隣店舗の文とポップアップのボタン（空＝ストアフロントの既定の文）
+      nearbyIntroMessage: "",
+      nearbyLoadingMessage: "",
+      nearbyUnavailableMessage: "",
+      nearbyNotFoundMessage: "",
+      orderPickModalCartLabel: "",
+      orderPickModalContinueLabel: "",
       showOrderPickButton: false,
       orderPickButtonLabel: "この店舗で受け取る",
       orderPickAddingLabel: "",
@@ -600,6 +617,11 @@ function buildGlobalConfig(raw) {
   }
   if (typeof futureRaw.nearbyOtherHeading === "string") {
     future.nearbyOtherHeading = futureRaw.nearbyOtherHeading.trim();
+  }
+  for (const key of STOREFRONT_TEXT_KEYS) {
+    if (typeof futureRaw[key] === "string") {
+      future[key] = futureRaw[key].trim();
+    }
   }
   if (typeof futureRaw.showOrderPickButton === "boolean") {
     future.showOrderPickButton = futureRaw.showOrderPickButton;

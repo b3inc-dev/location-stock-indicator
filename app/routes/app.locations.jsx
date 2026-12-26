@@ -187,6 +187,12 @@ export async function loader({ request }) {
     nearbyOtherCollapsible: !!config?.future?.nearbyOtherCollapsible,
     nearbyHeading: (config?.future?.nearbyHeading && String(config.future.nearbyHeading).trim()) || "",
     nearbyOtherHeading: (config?.future?.nearbyOtherHeading && String(config.future.nearbyOtherHeading).trim()) || "",
+    nearbyIntroMessage: (config?.future?.nearbyIntroMessage && String(config.future.nearbyIntroMessage).trim()) || "",
+    nearbyLoadingMessage: (config?.future?.nearbyLoadingMessage && String(config.future.nearbyLoadingMessage).trim()) || "",
+    nearbyUnavailableMessage: (config?.future?.nearbyUnavailableMessage && String(config.future.nearbyUnavailableMessage).trim()) || "",
+    nearbyNotFoundMessage: (config?.future?.nearbyNotFoundMessage && String(config.future.nearbyNotFoundMessage).trim()) || "",
+    orderPickModalCartLabel: (config?.future?.orderPickModalCartLabel && String(config.future.orderPickModalCartLabel).trim()) || "",
+    orderPickModalContinueLabel: (config?.future?.orderPickModalContinueLabel && String(config.future.orderPickModalContinueLabel).trim()) || "",
     showOrderPickButton: !!config?.future?.showOrderPickButton,
     orderPickButtonLabel: config?.future?.orderPickButtonLabel ?? "この店舗で受け取る",
     orderPickAddingLabel: config?.future?.orderPickAddingLabel ?? "",
@@ -314,6 +320,13 @@ export async function action({ request }) {
     nearbyOtherCollapsible: formData.get("future_nearby_other_collapsible") === "on",
     nearbyHeading: (formData.get("future_nearby_heading") || "").toString().trim(),
     nearbyOtherHeading: (formData.get("future_nearby_other_heading") || "").toString().trim(),
+    // 近隣店舗の文とポップアップのボタン（空＝ストアフロントの既定の文）
+    nearbyIntroMessage: (formData.get("future_nearby_intro_message") || "").toString().trim(),
+    nearbyLoadingMessage: (formData.get("future_nearby_loading_message") || "").toString().trim(),
+    nearbyUnavailableMessage: (formData.get("future_nearby_unavailable_message") || "").toString().trim(),
+    nearbyNotFoundMessage: (formData.get("future_nearby_not_found_message") || "").toString().trim(),
+    orderPickModalCartLabel: (formData.get("future_order_pick_modal_cart_label") || "").toString().trim(),
+    orderPickModalContinueLabel: (formData.get("future_order_pick_modal_continue_label") || "").toString().trim(),
     showOrderPickButton: formData.get("future_show_order_pick_button") === "on",
     orderPickButtonLabel: (formData.get("future_order_pick_button_label") || "この店舗で受け取る").toString().trim(),
     orderPickAddingLabel: (formData.get("future_order_pick_adding_label") ?? "").toString().trim(),
@@ -386,6 +399,12 @@ const defaultFuture = {
   nearbyFirstEnabled: false,
   nearbyOtherCollapsible: false,
   nearbyOtherHeading: "",
+  nearbyIntroMessage: "",
+  nearbyLoadingMessage: "",
+  nearbyUnavailableMessage: "",
+  nearbyNotFoundMessage: "",
+  orderPickModalCartLabel: "",
+  orderPickModalContinueLabel: "",
   showOrderPickButton: false,
   orderPickButtonLabel: "この店舗で受け取る",
   orderPickAddingLabel: "",
@@ -570,6 +589,12 @@ export default function LocationsConfigPage() {
           nearbyOtherCollapsible: false,
           nearbyHeading: "",
           nearbyOtherHeading: "",
+          nearbyIntroMessage: "",
+          nearbyLoadingMessage: "",
+          nearbyUnavailableMessage: "",
+          nearbyNotFoundMessage: "",
+          orderPickModalCartLabel: "",
+          orderPickModalContinueLabel: "",
           showOrderPickButton: false,
           orderPickButtonLabel: "この店舗で受け取る",
           orderPickAddingLabel: "",
@@ -592,6 +617,12 @@ export default function LocationsConfigPage() {
     formData.set("future_nearby_other_collapsible", formFuture.nearbyOtherCollapsible ? "on" : "");
     formData.set("future_nearby_heading", formFuture.nearbyHeading || "");
     formData.set("future_nearby_other_heading", formFuture.nearbyOtherHeading || "");
+    formData.set("future_nearby_intro_message", formFuture.nearbyIntroMessage || "");
+    formData.set("future_nearby_loading_message", formFuture.nearbyLoadingMessage || "");
+    formData.set("future_nearby_unavailable_message", formFuture.nearbyUnavailableMessage || "");
+    formData.set("future_nearby_not_found_message", formFuture.nearbyNotFoundMessage || "");
+    formData.set("future_order_pick_modal_cart_label", formFuture.orderPickModalCartLabel || "");
+    formData.set("future_order_pick_modal_continue_label", formFuture.orderPickModalContinueLabel || "");
     formData.set("future_show_order_pick_button", formFuture.showOrderPickButton ? "on" : "");
     formData.set("future_order_pick_button_label", formFuture.orderPickButtonLabel || "この店舗で受け取る");
     formData.set("future_order_pick_adding_label", formFuture.orderPickAddingLabel ?? "");
@@ -834,6 +865,23 @@ export default function LocationsConfigPage() {
               <input type="text" value={future.nearbyOtherHeading ?? ""} onChange={setFutureText("nearbyOtherHeading")} placeholder="例: 店舗一覧" />
             </label>
             <p className="Admin-note">近隣店舗の下に並ぶ、ほかのロケーションの上に出す見出しです。空欄のときは見出しを出しません。本社・倉庫などは、下の一覧の「近隣から外す」をオンにします。</p>
+            <label>
+              開く前の文
+              <input type="text" value={future.nearbyIntroMessage ?? ""} onChange={setFutureText("nearbyIntroMessage")} placeholder="位置情報をONに設定した後、ご利用いただけます。" />
+            </label>
+            <label>
+              現在地を読んでいる間の文
+              <input type="text" value={future.nearbyLoadingMessage ?? ""} onChange={setFutureText("nearbyLoadingMessage")} placeholder="位置情報を取得中..." />
+            </label>
+            <label>
+              現在地を使えないときの文
+              <input type="text" value={future.nearbyUnavailableMessage ?? ""} onChange={setFutureText("nearbyUnavailableMessage")} placeholder="位置情報を利用できません。条件に該当する店舗が見つかりませんでした。" />
+            </label>
+            <label>
+              近くに店舗が無いときの文
+              <input type="text" value={future.nearbyNotFoundMessage ?? ""} onChange={setFutureText("nearbyNotFoundMessage")} placeholder="条件に該当する店舗が見つかりませんでした。" />
+            </label>
+            <p className="Admin-note">お客様が近隣店舗を開いたときに出す文です。空欄のときは、薄い字で出ている文を出します。</p>
           </AdminBlock>
         </ProSectionWrapper>
 
@@ -876,6 +924,15 @@ export default function LocationsConfigPage() {
                 placeholder="チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。"
               />
             </label>
+            <label>
+              窓の「カートを見る」ボタンの文字
+              <input type="text" value={future.orderPickModalCartLabel ?? ""} onChange={setFutureText("orderPickModalCartLabel")} placeholder="カートを見る" />
+            </label>
+            <label>
+              窓の「買い物を続ける」ボタンの文字
+              <input type="text" value={future.orderPickModalContinueLabel ?? ""} onChange={setFutureText("orderPickModalContinueLabel")} placeholder="買い物を続ける" />
+            </label>
+            <p className="Admin-note">空欄のときは、薄い字で出ている文字を出します。</p>
             <label>
               <input type="checkbox" checked={!!future.orderPickRedirectToCheckout} onChange={setFutureCheck("orderPickRedirectToCheckout")} />
               カートに入れたら、そのままチェックアウトへ進む
