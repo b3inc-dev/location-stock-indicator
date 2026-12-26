@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recordAnalyticsEvent } from "./analytics.server.js";
+import { conflictBackoffMs, recordAnalyticsEvent } from "./analytics.server.js";
 
 const date = "2026-01-15";
 function internalError() {
@@ -62,4 +62,23 @@ test("invalid existing month never becomes an empty write", async () => {
   const f = fixture({ initial: { value: "{", compareDigest: "existing" } });
   await assert.rejects(f.record());
   assert.equal(f.writes(), 0);
+});
+
+test("five events at the same moment on one month all survive (waits before re-reading)", async () => {
+  const f = fixture();
+  await Promise.all([f.record(), f.record(), f.record(), f.record("nearby_click"), f.record("order_pick_click")]);
+  assert.equal(f.day().areaDisplayCount, 3);
+  assert.equal(f.day().nearbyClickCount, 1);
+  assert.equal(f.day().orderPickClickCount, 1);
+});
+
+test("a month that is always stale gives up after a bounded number of writes", async () => {
+  const f = fixture({ beforeWrite(n, commit) { commit(); } });
+  await assert.rejects(f.record(), /Analytics update conflicted/);
+  assert.equal(f.writes(), 5);
+});
+
+test("the wait grows with each conflict and stays short", () => {
+  assert.deepEqual([0, 1, 2, 3].map((n) => conflictBackoffMs(n, () => 0)), [20, 40, 80, 160]);
+  assert.deepEqual([0, 1, 2, 3].map((n) => conflictBackoffMs(n, () => 1)), [40, 80, 160, 320]);
 });
