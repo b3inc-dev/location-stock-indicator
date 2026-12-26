@@ -22,7 +22,7 @@
 前提（コードで確認した範囲）:
 
 - 1 件の記録ごとに Admin API を 2 回（読む・`metafieldsSet`）呼ぶ。月キー 1 つにその月の全日が入る。
-- 同じ月キーへ同時に書くと `compareDigest` で STALE_OBJECT になり、読み直して再試行する（PR #122 で間を空けて 5 回まで）。同時が 5 件を大きく超えると数え落ちは残る。
+- 同じ月キーへ同時に書くと `compareDigest` で STALE_OBJECT になり、読み直して再試行する（今の main は 3 回まで。PR #122 が main に入ると、間を空けて 5 回まで）。同時が 5 件を大きく超えると数え落ちは残る。
 - DB はすでに Postgres（`prisma/schema.prisma`、今は `Session` だけ）。Ciara の start は `npm run setup && npm run start`（`prisma migrate deploy` を含む、[APP_AND_RENDER_CONFIG.md](APP_AND_RENDER_CONFIG.md)）なので、migration を足すと **main に入れた時点で本番 DB の形が変わる**。
 
 | 案 | 中身 | ぶつかり | Admin API | 変更の大きさ | 注意 |
