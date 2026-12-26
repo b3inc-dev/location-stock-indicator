@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getDailyFromDb } from "./analyticsStore.server.js";
 
 /**
  * 分析データのメタフィールド（月単位: location_stock.analytics_YYYY_MM）の読み書き
@@ -240,7 +241,7 @@ function getMonthKeysInRange(startDate, endDate) {
 /**
  * 期間内の日別データを取得（分析画面用）
  */
-export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
+export async function getAnalyticsDailyData(admin, shopId, startDate, endDate, { db, shop } = {}) {
   const keys = getMonthKeysInRange(startDate, endDate);
   const byDate = {};
 
@@ -251,6 +252,12 @@ export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
         byDate[date] = ensureDay(day);
       }
     }
+  }
+
+  // DB に行がある日は DB の回数を使う（metafield は DB に切りかえる前の日のため）
+  if (db && shop) {
+    const fromDb = await getDailyFromDb(db, shop, startDate, endDate);
+    Object.assign(byDate, fromDb);
   }
 
   return Object.entries(byDate)

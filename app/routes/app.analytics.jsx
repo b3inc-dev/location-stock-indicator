@@ -5,6 +5,7 @@ import { useLoaderData, useOutletContext } from "react-router";
 import { AdminBlock, PickList, PrimaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { getAnalyticsDailyData } from "../analytics.server";
+import prisma from "../db.server";
 
 /**
  * 分析ページ用: shop と locations を1クエリで取得（app.locations と同じ形式で構文エラーを防ぐ）。
@@ -37,7 +38,7 @@ function getDefaultLoaderRange() {
 }
 
 export async function loader({ request }) {
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
 
   const range = getDefaultLoaderRange();
   let locations = [];
@@ -57,7 +58,10 @@ export async function loader({ request }) {
     locations = nodes.map((loc) => ({ id: loc.id, name: loc.name }));
 
     if (shopId) {
-      dailyData = await getAnalyticsDailyData(admin, shopId, range.startStr, range.endStr);
+      dailyData = await getAnalyticsDailyData(admin, shopId, range.startStr, range.endStr, {
+        db: prisma,
+        shop: session?.shop,
+      });
     }
   } catch (err) {
     console.error("[app.analytics] loader error:", err);

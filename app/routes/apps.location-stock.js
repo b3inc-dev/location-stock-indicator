@@ -2,7 +2,8 @@
 
 import { createInventoryRead } from "../utils/readStorefrontInventory.js";
 import shopify from "../shopify.server";
-import { recordAnalyticsEvent } from "../analytics.server";
+import prisma from "../db.server";
+import { recordAnalyticsEventDb } from "../analyticsStore.server";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import {
   isProFeaturesAllowed,
@@ -769,7 +770,7 @@ export async function loader({ request }) {
                     const id = url.searchParams.get("locationId");
                     if (id) payload.locationId = id;
                   }
-                  await recordAnalyticsEvent(admin, shopId, dateStr, eventType, payload);
+                  await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
                 }
               }
             }
@@ -1095,7 +1096,7 @@ export async function action({ request }) {
     if (eventType === "order_pick_click" && body.locationId) {
       payload.locationId = body.locationId;
     }
-    await recordAnalyticsEvent(admin, shopId, dateStr, eventType, payload);
+    await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
