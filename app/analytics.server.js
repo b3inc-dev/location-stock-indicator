@@ -273,7 +273,13 @@ export async function getAnalyticsDailyData(admin, shopId, startDate, endDate, {
   // DB の回数を足す。DB に切りかえたあとは metafield に書かないので、
   // 切りかえの日も「切りかえ前（metafield）＋切りかえ後（DB）」でちょうどになる。
   if (db && shop) {
-    const fromDb = await getDailyFromDb(db, shop, startDate, endDate);
+    let fromDb = {};
+    try {
+      fromDb = await getDailyFromDb(db, shop, startDate, endDate);
+    } catch (err) {
+      // DB が読めなくても metafield の分は出す
+      console.error("[analytics] DB read failed; showing metafield counts only:", err);
+    }
     for (const [date, day] of Object.entries(fromDb)) {
       byDate[date] = addDays(byDate[date] ?? ensureDay({}), day);
     }

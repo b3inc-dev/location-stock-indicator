@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDailyFromDb, incrementsFor, recordAnalyticsEventDb } from "./analyticsStore.server.js";
+import { MAX_LOCATION_IDS, getDailyFromDb, incrementsFor, recordAnalyticsEventDb } from "./analyticsStore.server.js";
 
 // INSERT ... ON CONFLICT DO UPDATE count + 1 をまねる小さな DB
 function fakeDb() {
@@ -86,4 +86,16 @@ test("one event is one transaction; bad input writes nothing", async () => {
   await recordAnalyticsEventDb(db, "a.myshopify.com", "26-12-2026", "area_display");
   await recordAnalyticsEventDb(db, "a.myshopify.com", "2026-12-26", "unknown");
   assert.equal(db.transactions(), 1);
+});
+
+test("location ids from the storefront are limited in shape and number", () => {
+  const ok = ["1", "gid://shopify/Location/22"];
+  const bad = ["abc", "1; DROP", "gid://shopify/Product/3", "1".repeat(21), "<x>", ""];
+  assert.deepEqual(
+    incrementsFor("nearby_click", { locationIds: [...ok, ...bad] }).slice(1).map((r) => r.locationId),
+    ok
+  );
+  const many = Array.from({ length: 100 }, (_, i) => String(i + 1));
+  assert.equal(incrementsFor("nearby_click", { locationIds: many }).length, 1 + MAX_LOCATION_IDS);
+  assert.deepEqual(incrementsFor("order_pick_click", { locationId: "x" }), [{ metric: "order_pick_click", locationId: "" }]);
 });

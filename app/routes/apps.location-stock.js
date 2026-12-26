@@ -750,29 +750,17 @@ export async function loader({ request }) {
                 planErr
               );
             }
-            if (analyticsPlan?.features?.analytics) {
-              const shopIdAttempt = await graphqlWithAuthRetry(
-                admin,
-                session,
-                SHOP_ID_QUERY,
-                undefined,
-                { route: "loader_analytics" }
-              );
-              if (!shopIdAttempt.authFailed) {
-                const shopId = shopIdAttempt.result?.data?.shop?.id;
-                if (shopId) {
-                  const payload = {};
-                  if (eventType === "nearby_click") {
-                    const ids = url.searchParams.get("locationIds");
-                    payload.locationIds = ids ? ids.split(",").filter(Boolean) : [];
-                  }
-                  if (eventType === "order_pick_click") {
-                    const id = url.searchParams.get("locationId");
-                    if (id) payload.locationId = id;
-                  }
-                  await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
-                }
+            if (analyticsPlan?.features?.analytics && session?.shop) {
+              const payload = {};
+              if (eventType === "nearby_click") {
+                const ids = url.searchParams.get("locationIds");
+                payload.locationIds = ids ? ids.split(",").filter(Boolean) : [];
               }
+              if (eventType === "order_pick_click") {
+                const id = url.searchParams.get("locationId");
+                if (id) payload.locationId = id;
+              }
+              await recordAnalyticsEventDb(prisma, session.shop, dateStr, eventType, payload);
             }
           } catch (analyticsErr) {
             console.error("[location-stock] analytics record error:", analyticsErr);

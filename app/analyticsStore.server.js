@@ -5,6 +5,9 @@
  */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// 店頭から来る店舗 ID は数字か Location の GID だけ受ける（だれでも送れるので、形と件数を絞る）
+const LOCATION_ID_RE = /^(?:gid:\/\/shopify\/Location\/)?\d{1,20}$/;
+export const MAX_LOCATION_IDS = 20;
 
 /** イベント 1 件で足す行の一覧 */
 export function incrementsFor(eventType, payload = {}) {
@@ -12,8 +15,9 @@ export function incrementsFor(eventType, payload = {}) {
   const locationRows = (metric, ids) => {
     const seen = new Set();
     for (const raw of ids) {
+      if (seen.size >= MAX_LOCATION_IDS) break;
       const id = String(raw ?? "").trim();
-      if (!id || seen.has(id)) continue;
+      if (!LOCATION_ID_RE.test(id) || seen.has(id)) continue;
       seen.add(id);
       rows.push({ metric, locationId: id });
     }

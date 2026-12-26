@@ -109,3 +109,23 @@ test("analytics screen adds DB counts to the metafield counts (switch day stays 
   const metafieldOnly = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31");
   assert.deepEqual(metafieldOnly.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 1]]);
 });
+
+test("analytics screen still shows metafield counts when the DB cannot be read", async () => {
+  const admin = {
+    async graphql(_query, { variables }) {
+      const metafield = variables.key === "analytics_2026_12"
+        ? { value: JSON.stringify({ "2026-12-24": { areaDisplayCount: 3 } }), compareDigest: "d" }
+        : null;
+      return { json: async () => ({ data: { shop: { metafield } } }) };
+    },
+  };
+  const db = { analyticsDaily: { async findMany() { throw new Error("db down"); } } };
+  const quietError = console.error;
+  console.error = () => {};
+  try {
+    const rows = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31", { db, shop: "a.myshopify.com" });
+    assert.deepEqual(rows.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3]]);
+  } finally {
+    console.error = quietError;
+  }
+});
