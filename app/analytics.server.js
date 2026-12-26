@@ -238,6 +238,22 @@ function getMonthKeysInRange(startDate, endDate) {
   return Array.from(keys);
 }
 
+function addMaps(a, b) {
+  const out = { ...a };
+  for (const [id, n] of Object.entries(b)) out[id] = (out[id] || 0) + n;
+  return out;
+}
+
+function addDays(a, b) {
+  return {
+    areaDisplayCount: a.areaDisplayCount + b.areaDisplayCount,
+    nearbyClickCount: a.nearbyClickCount + b.nearbyClickCount,
+    nearbyDisplayByLocation: addMaps(a.nearbyDisplayByLocation, b.nearbyDisplayByLocation),
+    orderPickClickCount: a.orderPickClickCount + b.orderPickClickCount,
+    orderPickByLocation: addMaps(a.orderPickByLocation, b.orderPickByLocation),
+  };
+}
+
 /**
  * 期間内の日別データを取得（分析画面用）
  */
@@ -254,10 +270,13 @@ export async function getAnalyticsDailyData(admin, shopId, startDate, endDate, {
     }
   }
 
-  // DB に行がある日は DB の回数を使う（metafield は DB に切りかえる前の日のため）
+  // DB の回数を足す。DB に切りかえたあとは metafield に書かないので、
+  // 切りかえの日も「切りかえ前（metafield）＋切りかえ後（DB）」でちょうどになる。
   if (db && shop) {
     const fromDb = await getDailyFromDb(db, shop, startDate, endDate);
-    Object.assign(byDate, fromDb);
+    for (const [date, day] of Object.entries(fromDb)) {
+      byDate[date] = addDays(byDate[date] ?? ensureDay({}), day);
+    }
   }
 
   return Object.entries(byDate)

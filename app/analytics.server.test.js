@@ -83,7 +83,7 @@ test("the wait grows with each conflict and stays short", () => {
   assert.deepEqual([0, 1, 2, 3].map((n) => conflictBackoffMs(n, () => 1)), [40, 80, 160, 320]);
 });
 
-test("analytics screen uses DB counts for days the DB has, and the metafield for older days", async () => {
+test("analytics screen adds DB counts to the metafield counts (switch day stays exact)", async () => {
   const month = {
     "2026-12-24": { areaDisplayCount: 3 },
     "2026-12-26": { areaDisplayCount: 1 },
@@ -105,7 +105,7 @@ test("analytics screen uses DB counts for days the DB has, and the metafield for
     },
   };
   const rows = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31", { db, shop: "a.myshopify.com" });
-  assert.deepEqual(rows.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 7]]);
+  assert.deepEqual(rows.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 8]]);
   const metafieldOnly = await getAnalyticsDailyData(admin, "gid", "2026-12-01", "2026-12-31");
   assert.deepEqual(metafieldOnly.map((r) => [r.date, r.areaDisplayCount]), [["2026-12-24", 3], ["2026-12-26", 1]]);
 });
