@@ -3,6 +3,7 @@
 import { useLoaderData, useOutletContext } from "react-router";
 import { PrimaryLink, SecondaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
+import { useI18n } from "../i18n/I18nContext";
 
 /**
  * Home 画面用 loader
@@ -33,19 +34,20 @@ function StepCard({ title, description, action }) {
  * 「配送できる」「ローカルデリバリーできる」は Shopify の配送設定で決まる旨と、配送設定を開くボタン
  */
 function DeliveryProfileCard({ shop }) {
+  const { t } = useI18n();
   const deliverySettingsUrl = shop ? `https://${shop}/admin/settings/shipping` : null;
   return (
     <section className="Admin-home-card">
-      <div className="Admin-title">配送とローカルデリバリーの表示</div>
+      <div className="Admin-title">{t("home.delivery.title")}</div>
       <p className="Admin-note" style={{ margin: "0 0 8px" }}>
-        ロケーション一覧の「配送できる」「ローカルデリバリーできる」は、Shopify の配送プロファイルの設定から読み取ります。並び順の「配送できるロケーションを先に」なども同じ設定を使います。
+        {t("home.delivery.body1")}
       </p>
       <p className="Admin-note" style={{ margin: "0 0 12px" }}>
-        設定 → 配送と配達 → 配送プロファイルで、ロケーションを足してゾーンを作ると出ます。ゾーン名に「Local delivery」「ローカル」「東京都」などが入ると、ローカルデリバリーとみなします。
+        {t("home.delivery.body2")}
       </p>
       {deliverySettingsUrl && (
         <a href={deliverySettingsUrl} target="_blank" rel="noopener noreferrer" className="Admin-secondary">
-          配送の設定を開く
+          {t("home.delivery.open")}
         </a>
       )}
     </section>
@@ -57,6 +59,7 @@ function DeliveryProfileCard({ shop }) {
  */
 export default function AppIndex() {
   const { shop } = useLoaderData();
+  const { t } = useI18n();
   const outletContext = useOutletContext();
   const shopPlan = outletContext?.shopPlan ?? null;
   const distribution = shopPlan?.distribution;
@@ -72,51 +75,51 @@ export default function AppIndex() {
     plan === "pro"
       ? "Pro"
       : plan === "lite"
-        ? "Lite（7日間トライアル中）"
-        : "まだ選んでいません";
+        ? t("home.plan.lite")
+        : t("home.plan.none");
 
   return (
-    <s-page heading="ホーム">
+    <s-page heading={t("home.heading")}>
       <div className="Admin-body">
         <div className="Admin-home">
           <div className="Admin-home-main">
             <StepCard
-              title="1. ロケーション設定"
-              description="商品ページに出すロケーションと、その名前・並び順を決めます。"
+              title={t("home.step1.title")}
+              description={t("home.step1.description")}
               action={
                 needsPlan
-                  ? <SecondaryLink to="/app/locations">ロケーション設定を開く</SecondaryLink>
-                  : <PrimaryLink to="/app/locations">ロケーション設定を開く</PrimaryLink>
+                  ? <SecondaryLink to="/app/locations">{t("home.step1.open")}</SecondaryLink>
+                  : <PrimaryLink to="/app/locations">{t("home.step1.open")}</PrimaryLink>
               }
             />
             <DeliveryProfileCard shop={shop} />
             <StepCard
-              title="2. 在庫表示設定"
-              description="在庫マーク（◯△✕）、在庫数の出し方、在庫の状態の言葉などを決めます。"
-              action={<SecondaryLink to="/app/settings">在庫表示設定を開く</SecondaryLink>}
+              title={t("home.step2.title")}
+              description={t("home.step2.description")}
+              action={<SecondaryLink to="/app/settings">{t("home.step2.open")}</SecondaryLink>}
             />
           </div>
           <div className="Admin-home-side">
             <section className="Admin-home-card">
-              <div className="Admin-kicker">今の料金プラン</div>
+              <div className="Admin-kicker">{t("home.plan.kicker")}</div>
               <div className="Admin-figure" style={{ marginBottom: 8 }}>{planLabel}</div>
-              {!isInhouse && !plan && <PrimaryLink to="/app/plan">料金プランを選ぶ</PrimaryLink>}
+              {!isInhouse && !plan && <PrimaryLink to="/app/plan">{t("home.plan.choose")}</PrimaryLink>}
               {!isInhouse && plan === "lite" && (
                 <>
-                  <p className="Admin-note" style={{ margin: "0 0 8px" }}>Pro にすると、すべての機能を使えます。</p>
-                  <SecondaryLink to="/app/plan">料金プランを見る</SecondaryLink>
+                  <p className="Admin-note" style={{ margin: "0 0 8px" }}>{t("home.plan.liteUpsell")}</p>
+                  <SecondaryLink to="/app/plan">{t("home.plan.view")}</SecondaryLink>
                 </>
               )}
-              {isInhouse && <p className="Admin-note" style={{ margin: 0 }}>すべての機能を使えます。</p>}
+              {isInhouse && <p className="Admin-note" style={{ margin: 0 }}>{t("home.plan.allFeatures")}</p>}
               {showBillingNote && (
-                <p className="Admin-note" style={{ margin: "8px 0 0" }}>開発ストアなので、料金はかかりません。</p>
+                <p className="Admin-note" style={{ margin: "8px 0 0" }}>{t("home.plan.devStoreFree")}</p>
               )}
             </section>
 
             <section className="Admin-home-card">
-              <div className="Admin-kicker">ロケーションの数</div>
+              <div className="Admin-kicker">{t("home.locations.kicker")}</div>
               <span className="Admin-figure">{locationsCount}</span>
-              <span className="Admin-note" style={{ marginLeft: 4 }}>か所</span>
+              <span className="Admin-note" style={{ marginLeft: 4 }}>{t("home.locations.unit")}</span>
             </section>
           </div>
         </div>
