@@ -1,6 +1,6 @@
 {
   "settings": {
-    "header_1": {
+    "header_title_layout": {
       "content": "タイトルとレイアウト"
     },
     "heading_text": {
@@ -63,7 +63,7 @@
         "right": "右寄せ"
       }
     },
-    "header_2": {
+    "header_legend_rows": {
       "content": "凡例・注意書き・行・枠線"
     },
     "legend_position": {
@@ -111,10 +111,10 @@
         "mono": "モノクロ"
       }
     },
-    "header_3": {
+    "header_area_pickup": {
       "content": "エリア/近隣・店舗受け取り"
     },
-    "paragraph_4": {
+    "paragraph_area_pickup_note": {
       "content": "アプリ側でエリア／近隣／店舗受け取りをONにしたときのみ反映されます。"
     },
     "region_style_preset": {
