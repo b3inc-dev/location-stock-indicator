@@ -9,7 +9,7 @@ import prisma from "./db.server";
 
 // Admin API の版。Shopify は各版を少なくとも 12 か月支える（https://shopify.dev/docs/api/usage/versioning）。
 // 2026-07 は配送設定の読み取り（deliveryProfiles.js の MARKET_DRIVEN_SHIPPING_API_VERSION）ですでに使っている版にそろえた。
-// 入っているライブラリ（@shopify/shopify-app-react-router 1.0.3）の ApiVersion に July26 が無くても、
+// 入っているライブラリ（@shopify/shopify-app-react-router 1.1.1）の ApiVersion は April26 までで July26 が無いが、
 // 版の文字列をそのまま渡せば Admin API の URL に使われる。
 const ADMIN_API_VERSION = ApiVersion.July26 ?? "2026-07";
 
