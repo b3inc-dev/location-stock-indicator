@@ -1,11 +1,14 @@
 // app/routes/app.jsx
 
+import { useState } from "react";
 import { Outlet, redirect, useLoaderData, useNavigation, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
 import { AppNavBar } from "../components/AppNavBar";
 import { LoadingIndicator } from "../components/admin-ui";
+import { I18nProvider } from "../i18n/I18nContext";
+import { createT, resolveLocale } from "../i18n/index.js";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import { ensureOfflineAccessTokenFresh } from "../utils/refresh-offline-session.js";
 import {
@@ -38,12 +41,18 @@ export const loader = async ({ request }) => {
     return redirect("/app/plan?mismatch=1");
   }
 
+  // 管理画面の言語（スタッフの言語）。Shopify がアプリを開くときの URL に付ける locale を使う。
+  const locale = resolveLocale(url.searchParams.get("locale"));
+
   // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "", shopPlan };
+  return { apiKey: process.env.SHOPIFY_API_KEY || "", shopPlan, locale };
 };
 
 export default function App() {
-  const { apiKey, shopPlan } = useLoaderData();
+  const { apiKey, shopPlan, locale: loaderLocale } = useLoaderData();
+  // 最初に開いたときの言語を使い続ける（あとの読み直しの URL に locale が無くても変わらない）
+  const [locale] = useState(loaderLocale);
+  const t = createT(locale);
   const navigation = useNavigation();
   const isLoading = navigation.state === "loading";
   const showPlanLink = shopPlan?.distribution === "public";
@@ -51,18 +60,20 @@ export default function App() {
 
   return (
     <AppProvider embedded apiKey={apiKey}>
-      {/* 画面を移る間は Shopify の上端の細い線を出す（13章 LoadingIndicator） */}
-      <LoadingIndicator loading={isLoading} />
-      <s-app-nav>
-        <s-link href="/app/locations">ロケーション設定</s-link>
-        <s-link href="/app/settings">在庫表示設定</s-link>
-        {showAnalyticsLink && <s-link href="/app/analytics">分析</s-link>}
-        {showPlanLink && <s-link href="/app/plan">料金プラン</s-link>}
-      </s-app-nav>
-      {/* 上部メニュー（s-app-nav が表示されない環境用・常に表示） */}
-      <AppNavBar shopPlan={shopPlan} />
+      <I18nProvider locale={locale}>
+        {/* 画面を移る間は Shopify の上端の細い線を出す（13章 LoadingIndicator） */}
+        <LoadingIndicator loading={isLoading} />
+        <s-app-nav>
+          <s-link href="/app/locations">{t("nav.locations")}</s-link>
+          <s-link href="/app/settings">{t("nav.settings")}</s-link>
+          {showAnalyticsLink && <s-link href="/app/analytics">{t("nav.analytics")}</s-link>}
+          {showPlanLink && <s-link href="/app/plan">{t("nav.plan")}</s-link>}
+        </s-app-nav>
+        {/* 上部メニュー（s-app-nav が表示されない環境用・常に表示） */}
+        <AppNavBar shopPlan={shopPlan} />
 
-      <Outlet context={{ shopPlan }} />
+        <Outlet context={{ shopPlan }} />
+      </I18nProvider>
     </AppProvider>
   );
 }
