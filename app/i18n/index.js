@@ -17,15 +17,30 @@ export const DICTIONARIES = Object.freeze({ ja, en });
 
 /** @returns {"ja"|"en"} */
 export function resolveLocale(raw) {
-  if (typeof raw !== "string") return "ja";
-  const value = raw.trim().toLowerCase();
-  if (!/^[a-z]{2,3}\b/.test(value)) return "ja";
-  return value.startsWith("ja") ? "ja" : "en";
+  const lang = languagePart(raw);
+  if (!lang) return "ja";
+  return lang === "ja" ? "ja" : "en";
+}
+
+/** "ja-JP"・"en_US" などの言語の部分（2〜3 文字）。読めなければ null */
+function languagePart(raw) {
+  if (typeof raw !== "string") return null;
+  const lang = raw.trim().toLowerCase().split(/[-_]/)[0];
+  return /^[a-z]{2,3}$/.test(lang) ? lang : null;
 }
 
 /** 言語が分かったか（URL に locale が無ければ App Bridge の言語を見るため） */
 export function hasLocale(raw) {
-  return typeof raw === "string" && /^[a-z]{2,3}\b/i.test(raw.trim());
+  return languagePart(raw) !== null;
+}
+
+/**
+ * 画面の言語の次の値。一度 URL で分かった言語は変えない（画面を移っても保つ）。
+ * URL に無かったときだけ App Bridge の言語を使う。
+ */
+export function nextLocale({ current, knownFromUrl, appBridgeLocale }) {
+  if (knownFromUrl) return current;
+  return hasLocale(appBridgeLocale) ? resolveLocale(appBridgeLocale) : current;
 }
 
 /**

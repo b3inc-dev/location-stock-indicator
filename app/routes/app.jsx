@@ -8,7 +8,7 @@ import { authenticate } from "../shopify.server";
 import { AppNavBar } from "../components/AppNavBar";
 import { LoadingIndicator } from "../components/admin-ui";
 import { I18nProvider } from "../i18n/I18nContext";
-import { createT, hasLocale, resolveLocale } from "../i18n/index.js";
+import { createT, hasLocale, nextLocale, resolveLocale } from "../i18n/index.js";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import { ensureOfflineAccessTokenFresh } from "../utils/refresh-offline-session.js";
 import {
@@ -55,9 +55,8 @@ export default function App() {
   const [localeKnown] = useState(() => hasLocale(localeParam));
   useEffect(() => {
     // URL に locale が無かったときだけ、App Bridge の言語を見る
-    if (localeKnown) return;
-    const fromAppBridge = typeof window !== "undefined" ? window.shopify?.config?.locale : undefined;
-    if (hasLocale(fromAppBridge)) setLocale(resolveLocale(fromAppBridge));
+    const appBridgeLocale = typeof window !== "undefined" ? window.shopify?.config?.locale : undefined;
+    setLocale((current) => nextLocale({ current, knownFromUrl: localeKnown, appBridgeLocale }));
   }, [localeKnown]);
   const t = createT(locale);
   const navigation = useNavigation();

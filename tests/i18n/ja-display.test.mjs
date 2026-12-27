@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { createT, hasLocale, resolveLocale, DICTIONARIES } from "../../app/i18n/index.js";
+import { createT, hasLocale, nextLocale, resolveLocale, DICTIONARIES } from "../../app/i18n/index.js";
 
 // 辞書に移した日本語の文は、移す前と同じでなければならない（移すたびにここへ足す）
 const JA_FIXED = {
@@ -31,7 +31,21 @@ test("言語の決め方（全アプリ共通 12/27）: 分からなければ ja
   assert.equal(resolveLocale("en-US"), "en");
   assert.equal(resolveLocale("fr"), "en");
   assert.equal(resolveLocale("pt-BR"), "en");
+  assert.equal(resolveLocale("en_US"), "en");
+  assert.equal(resolveLocale("fr_CA"), "en");
+  assert.equal(resolveLocale("ja_JP"), "ja");
+  assert.equal(resolveLocale("jav"), "en", "jav（ジャワ語）は ja ではない");
+  assert.equal(resolveLocale("japanese"), "ja", "読めない形は ja");
   assert.equal(hasLocale("fr"), true);
+  assert.equal(hasLocale("en_US"), true);
+});
+
+test("一度分かった言語は画面を移っても保つ・URL に無いときだけ App Bridge の言語", () => {
+  assert.equal(nextLocale({ current: "en", knownFromUrl: true, appBridgeLocale: "ja" }), "en");
+  assert.equal(nextLocale({ current: "ja", knownFromUrl: true, appBridgeLocale: undefined }), "ja");
+  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: "en-US" }), "en");
+  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: undefined }), "ja");
+  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: "" }), "ja");
 });
 
 test("英訳が無いキーは日本語を出す（半分だけ英語にならない）・差し込みは {{name}}", () => {
