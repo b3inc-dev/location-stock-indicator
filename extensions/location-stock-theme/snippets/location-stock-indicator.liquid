@@ -781,6 +781,7 @@
   <script type="application/json" data-lsi-boot>
     {
       "rootId": {{ "lsi-" | append: root_id | json }},
+      "proxyPath": {{ s.app_proxy_path | default: '/apps/location-stock' | json }},
       "layoutType": {{ s.layout_type | default: 'list' | json }},
       "inStockColor": {{ in_stock_color | json }},
       "lowStockColor": {{ low_stock_color | json }},

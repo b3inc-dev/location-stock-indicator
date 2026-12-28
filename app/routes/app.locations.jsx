@@ -2,6 +2,17 @@
 
 import { useRef, useState, useMemo, useEffect } from "react";
 import { useLoaderData, useFetcher, useRevalidator, useOutletContext } from "react-router";
+import { SaveBar as AppSaveBar } from "@shopify/app-bridge-react";
+import {
+  AdminBlock,
+  DeleteIconButton,
+  EditCell,
+  EditRow,
+  EditTable,
+  MoveIconButton,
+  StatusBanner,
+  SuccessToast,
+} from "../components/admin-ui";
 import shopify from "../shopify.server";
 
 /**
@@ -219,7 +230,7 @@ export async function action({ request }) {
   if (!shopId) {
     return {
       ok: false,
-      error: "shopId が送信されていません。",
+      error: "お店の情報を読み取れませんでした。画面を開き直してから、もう一度保存してください。",
     };
   }
 
@@ -354,7 +365,11 @@ export async function action({ request }) {
     logLocationsError(shop, "action", "metafieldsSet userErrors:", userErrors);
     return {
       ok: false,
-      error: "メタフィールド保存中にエラーが発生しました。",
+      // Shopify が返した理由を添える（5章）。細かい中身はサーバーの記録にも残る
+      error: [
+        "Shopify に保存できませんでした。",
+        ...userErrors.map((e) => e?.message).filter(Boolean),
+      ].join(" "),
       userErrors,
     };
   }
@@ -363,7 +378,7 @@ export async function action({ request }) {
 }
 
 /**
- * ロケーション設定（表示ルール + 一覧テーブル、固定フッターで破棄・保存）
+ * ロケーション設定（UI ルールの形1の区分 + 形3の一覧の表。保存は Shopify の保存の帯）
  */
 const defaultFuture = {
   groupByRegion: false,
@@ -383,22 +398,9 @@ const defaultFuture = {
   showLocationLinks: false,
 };
 
-/** Pro プラン用バッジ（タイトル横に表示） */
+/** Pro プラン用のしるし（見出しの横）。色で意味を付けない灰色のバッジ（1章） */
 function ProBadge() {
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        padding: "2px 6px",
-        background: "#2c6ecb",
-        color: "#fff",
-        borderRadius: 4,
-        fontWeight: 600,
-      }}
-    >
-      Pro
-    </span>
-  );
+  return <s-badge>Pro</s-badge>;
 }
 
 /** Lite のとき Pro 専用セクションをグレーアウト＋編集不可にするラッパー */
@@ -465,7 +467,6 @@ export default function LocationsConfigPage() {
     typeof initialUsePublicName === "boolean" ? initialUsePublicName : true
   );
   const justSavedRef = useRef(false);
-  const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const lastHandledSaveRef = useRef(null);
   const tableScrollRef = useRef(null);
 
@@ -513,6 +514,8 @@ export default function LocationsConfigPage() {
   const saving = fetcher.state !== "idle";
   const saveOk = fetcher.data && fetcher.data.ok === true;
   const saveErr = fetcher.data && fetcher.data.ok === false ? fetcher.data.error : null;
+  // 保存できたら、保存のたびにトーストを出す（7章。同じ文でも fetcher.data が変わるたびに出す）
+  const savedMessage = fetcher.state === "idle" && saveOk ? "保存しました" : null;
 
   // 保存成功は「同じレスポンス」に対して1回だけ処理（毎回の再レンダーで繰り返さない）
   useEffect(() => {
@@ -520,7 +523,6 @@ export default function LocationsConfigPage() {
     if (lastHandledSaveRef.current === fetcher.data) return;
     lastHandledSaveRef.current = fetcher.data;
     justSavedRef.current = true;
-    setShowSavedFeedback(true);
     revalidator.revalidate();
   }, [saveOk, fetcher.data, revalidator]);
 
@@ -543,13 +545,6 @@ export default function LocationsConfigPage() {
   useEffect(() => {
     if (isDirty) justSavedRef.current = false;
   }, [isDirty]);
-
-  // 保存完了メッセージを約3秒表示してから非表示
-  useEffect(() => {
-    if (!showSavedFeedback) return;
-    const t = setTimeout(() => setShowSavedFeedback(false), 3000);
-    return () => clearTimeout(t);
-  }, [showSavedFeedback]);
 
   const handleDiscard = () => {
     setRows(initialRows);
@@ -690,878 +685,363 @@ export default function LocationsConfigPage() {
     });
   };
 
-  // 「保存しました」は showSavedFeedback のときだけ表示。ここでは送信中・未保存・エラーのみ
-  const footerStatusText = saveErr
-    ? `保存エラー: ${saveErr}`
-    : saving
-      ? "保存中..."
-      : isDirty
-        ? "未保存の変更があります"
-        : "";
+  // 画面の上のお知らせ枠は 1 つだけ（5章）。保存の失敗だけを出す
+  const notice = saveErr ? { heading: "保存できませんでした", body: saveErr } : null;
 
-  const selectBaseStyle = {
-    width: "100%",
-    padding: "6px 8px",
-    fontSize: 14,
-    borderRadius: 4,
-    border: "1px solid #c9cccf",
-    background: "#fff",
-    boxSizing: "border-box",
-  };
+  // future（エリア・近隣・店舗受け取り・リンク）の欄の書き換え（state の形はこれまでと同じ）
+  const setFutureText = (key) => (e) => setFuture((f) => ({ ...f, [key]: e.target.value }));
+  const setFutureCheck = (key) => (e) => setFuture((f) => ({ ...f, [key]: e.target.checked }));
 
   return (
     <s-page heading="ロケーション設定">
-      <div style={{ padding: "16px", maxWidth: "1200px", paddingBottom: "88px" }}>
-        {/* 表示ロケーション：locationsMode + usePublicName */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>
-              表示するロケーション
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              商品ページに出すロケーションの範囲と、公開名の使い方を選びます。「アプリで設定したもののみ」は下の一覧で表示ONにしたロケーションだけが出ます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: 12,
-                boxShadow: "0 0 0 1px #e1e3e5",
-                padding: 16,
-              }}
-            >
-              <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>
-                表示モード
-              </label>
-              <select
-                value={locationsMode}
-                onChange={(e) => setLocationsMode(e.target.value)}
-                style={{ ...selectBaseStyle, marginBottom: 12 }}
-              >
-                <option value="all">すべてのロケーション</option>
-                <option value="online_only">オンライン注文を履行するロケーションのみ</option>
-                <option value="custom_from_app">アプリで設定したもののみ</option>
-              </select>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
-                <input
-                  type="checkbox"
-                  checked={!!usePublicName}
-                  onChange={(e) => setUsePublicName(e.target.checked)}
-                />
-                <span>公開名を表示に使う</span>
-              </label>
-              <div style={{ fontSize: 12, color: "#6d7175", marginTop: 4 }}>
-                OFF のときは Shopify のロケーション名を表示します（一覧の公開名列は保存されます）。
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* 保存は Shopify の保存の帯（7章）。変更があるときだけ上に「保存」「破棄」を出す。送る中身は handleSave のまま */}
+      <AppSaveBar id="locations-save-bar" open={isDirty || saving}>
+        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>保存</button>
+        <button onClick={handleDiscard} disabled={saving}>破棄</button>
+      </AppSaveBar>
+      <SuccessToast message={savedMessage} trigger={fetcher.data} />
+      <div className="Admin-body">
+        {notice ? (
+          <StatusBanner tone="critical" heading={notice.heading}>
+            {notice.body}
+          </StatusBanner>
+        ) : null}
 
-        {/* 並び順：左＝説明、右＝カード */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
+        <AdminBlock
+          title="表示するロケーション"
+          description="商品ページに出すロケーションの範囲と、名前の出し方を選びます。「アプリで選んだものだけ」は、下の一覧で「表示」にしたロケーションだけを出します。"
         >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>
-              並び順
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              商品ページの在庫リストの並び方を選びます。「一覧の並び順を使う」にすると、下の一覧で決めた順（並び順の数値・上下ボタン）がそのまま反映されます。
-              下部の「上部固定」で 1 店舗を選ぶと、その店舗だけ常に先頭に表示され、残りはここで選んだ並び順で並びます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: 12,
-                boxShadow: "0 0 0 1px #e1e3e5",
-                padding: 16,
-              }}
-            >
-              <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>
-                並び順
-              </label>
-              <select
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value)}
-                style={selectBaseStyle}
-              >
-                <option value="none">一覧の並び順を使う</option>
-                <option value="location_name_asc">ロケーション名 昇順（A→Z）</option>
-                <option value="quantity_desc">在庫数の多い順</option>
-                <option value="quantity_asc">在庫数の少ない順</option>
-                <option value="in_stock_first">在庫ありのロケーションを優先</option>
-                <option value="store_pickup_first">店舗受け取りのロケーションを優先</option>
-                <option value="shipping_first">配送対応のロケーションを優先</option>
-                <option value="local_delivery_first">ローカルデリバリー対応のロケーションを優先</option>
-              </select>
-            </div>
-          </div>
-        </div>
+          <label>
+            表示するロケーション
+            <select value={locationsMode} onChange={(e) => setLocationsMode(e.target.value)}>
+              <option value="all">すべてのロケーション</option>
+              <option value="online_only">オンライン注文を出荷するロケーションだけ</option>
+              <option value="custom_from_app">アプリで選んだものだけ</option>
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={!!usePublicName} onChange={(e) => setUsePublicName(e.target.checked)} />
+            公開名を使う
+          </label>
+          <p className="Admin-note">オフのときは Shopify のロケーション名を出します。一覧の公開名は消えずに残ります。</p>
+        </AdminBlock>
 
-        {/* エリア/近隣店舗のデザイン（Pro）：エリア設定＋近隣店舗表示設定の見出し */}
+        <AdminBlock
+          title="並び順"
+          description="商品ページの在庫の一覧の並べ方です。「一覧の順のまま」にすると、下の一覧で決めた順に並びます。"
+        >
+          <label>
+            並べ方
+            <select value={sortMode} onChange={(e) => setSortMode(e.target.value)}>
+              <option value="none">一覧の順のまま</option>
+              <option value="location_name_asc">ロケーション名の順（A→Z）</option>
+              <option value="quantity_desc">在庫数の多い順</option>
+              <option value="quantity_asc">在庫数の少ない順</option>
+              <option value="in_stock_first">在庫があるロケーションを先に</option>
+              <option value="store_pickup_first">店舗受け取りできるロケーションを先に</option>
+              <option value="shipping_first">配送できるロケーションを先に</option>
+              <option value="local_delivery_first">ローカルデリバリーできるロケーションを先に</option>
+            </select>
+          </label>
+          <p className="Admin-note">一覧の「上部固定」で選んだロケーションは、いつもいちばん上に出ます。</p>
+        </AdminBlock>
+
+        {/* Pro だけの区分（公開版の Lite）は、今までどおり灰色の幕で止める（ルールに形が無いので変えない。docs/UI_INVENTORY.md 5 節） */}
         <ProSectionWrapper isPro={isPro}>
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, color: "#202223" }}>エリア/近隣店舗のデザイン</span>
-              <ProBadge />
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              「エリアでグルーピング」をONにしたとき、ここで登録したグループ名で商品ページの在庫がまとまって表示されます。表示順は右のカードの並び順（数字・上下ボタン）の通りです。下のロケーション一覧の「エリア」列で各ロケーションをどのグループに含めるか選べます。
-            </div>
-            <div style={{ fontSize: 13, color: "#6d7175", lineHeight: 1.5, marginTop: 8 }}>
-              <strong>「エリア」が未設定のロケーション：</strong>「未設定の見出し」で文言を変更できます（デフォルトは「その他」）。見出しのデザインはテーマのカスタマイザーで設定できます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: 12,
-                boxShadow: "0 0 0 1px #e1e3e5",
-                padding: 16,
-              }}
-            >
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, marginBottom: 12 }}>
-                <input type="checkbox" checked={!!future.groupByRegion} onChange={(e) => setFuture((f) => ({ ...f, groupByRegion: e.target.checked }))} />
-                <span>エリアでグルーピング</span>
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, marginBottom: 16 }}>
-                <input type="checkbox" checked={!!future.regionAccordionEnabled} onChange={(e) => setFuture((f) => ({ ...f, regionAccordionEnabled: e.target.checked }))} />
-                <span>エリアごとに折りたたみ表示</span>
-              </label>
-              <div style={{ marginBottom: 16, paddingTop: 12, borderTop: "1px solid #e1e3e5" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>未設定の見出し</label>
-                <input
-                  type="text"
-                  value={future.regionUnsetLabel || "その他"}
-                  onChange={(e) => setFuture((f) => ({ ...f, regionUnsetLabel: e.target.value.trim() || "その他" }))}
-                  style={{ ...selectBaseStyle, width: "100%" }}
-                  placeholder="その他"
-                />
-                <div style={{ fontSize: 12, color: "#6d7175", marginTop: 4 }}>エリア未設定のロケーションをまとめる見出しの文言です。</div>
-              </div>
-              {/* 見出し行（グループ名 → 並び順 → 操作） */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "8px 0",
-                  marginBottom: 4,
-                  borderBottom: "1px solid #c9cccf",
-                }}
+          <AdminBlock
+            title={<>エリア <ProBadge /></>}
+            description="エリアでまとめると、商品ページの在庫をここで作ったエリアごとに分けて出します。どのロケーションをどのエリアに入れるかは、下の一覧の「エリア」で選びます。"
+            action={
+              <button type="button" className="Admin-secondary" onClick={addRegionGroup}>
+                <s-icon type="plus" />
+                エリアを追加
+              </button>
+            }
+          >
+            <label>
+              <input type="checkbox" checked={!!future.groupByRegion} onChange={setFutureCheck("groupByRegion")} />
+              エリアでまとめる
+            </label>
+            <label>
+              <input type="checkbox" checked={!!future.regionAccordionEnabled} onChange={setFutureCheck("regionAccordionEnabled")} />
+              エリアごとに折りたたむ
+            </label>
+            <label>
+              エリアが無いロケーションの見出し
+              <input
+                type="text"
+                value={future.regionUnsetLabel || "その他"}
+                onChange={(e) => setFuture((f) => ({ ...f, regionUnsetLabel: e.target.value.trim() || "その他" }))}
+                placeholder="その他"
+              />
+            </label>
+            <p className="Admin-note">見出しの見た目は、テーマのカスタマイザーで変えます。</p>
+            {regionGroups.length > 0 ? (
+              <EditTable
+                columns={[
+                  { label: "エリア名", width: "minmax(120px, 1fr)" },
+                  { label: "並び順", width: "auto" },
+                  { label: "", width: "auto" },
+                ]}
               >
-                <div style={{ flex: 1, fontSize: 14, fontWeight: 600, color: "#6d7175" }}>グループ名</div>
-                <div style={{ width: 120, fontSize: 14, fontWeight: 600, color: "#6d7175" }}>並び順</div>
-                <div style={{ width: 70, fontSize: 14, fontWeight: 600, color: "#6d7175", textAlign: "right" }}>操作</div>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {regionGroups.map((g, index) => (
-                  <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <input
-                      type="text"
-                      value={g.name}
-                      onChange={(e) => updateRegionGroup(g.id, e.target.value)}
-                      style={{ flex: 1, padding: "6px 8px", fontSize: 14, border: "1px solid #c9cccf", borderRadius: 4, minWidth: 0 }}
-                    />
-                    {/* 並び順：数字（増減可能）＋矢印（ロケーション一覧と同じ） */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 4, width: 120 }}>
-                      <input
-                        type="number"
-                        min={1}
-                        value={g.sortOrder ?? index + 1}
-                        onChange={(e) => updateRegionGroupSortOrder(g.id, e.target.value)}
-                        style={{
-                          width: 44,
-                          padding: "4px 6px",
-                          borderRadius: 4,
-                          border: "1px solid #c9cccf",
-                          fontSize: 14,
-                          textAlign: "center",
-                          boxSizing: "border-box",
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => moveRegionGroupUp(index)}
-                        disabled={index === 0}
-                        style={{
-                          padding: "4px 8px",
-                          borderRadius: 4,
-                          border: "1px solid #c9cccf",
-                          background: "#fff",
-                          fontSize: 14,
-                          cursor: index === 0 ? "not-allowed" : "pointer",
-                          opacity: index === 0 ? 0.5 : 1,
-                        }}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveRegionGroupDown(index)}
-                        disabled={index === regionGroups.length - 1}
-                        style={{
-                          padding: "4px 8px",
-                          borderRadius: 4,
-                          border: "1px solid #c9cccf",
-                          background: "#fff",
-                          fontSize: 14,
-                          cursor: index === regionGroups.length - 1 ? "not-allowed" : "pointer",
-                          opacity: index === regionGroups.length - 1 ? 0.5 : 1,
-                        }}
-                      >
-                        ↓
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeRegionGroup(g.id)}
-                      style={{ padding: "6px 10px", fontSize: 13, border: "1px solid #c9cccf", borderRadius: 4, background: "#fff", cursor: "pointer", flexShrink: 0 }}
-                    >
-                      削除
-                    </button>
-                  </div>
+                  <EditRow key={g.id}>
+                    <EditCell label="エリア名" wide>
+                      <input type="text" aria-label="エリア名" value={g.name} onChange={(e) => updateRegionGroup(g.id, e.target.value)} />
+                    </EditCell>
+                    <EditCell label="並び順">
+                      <span className="Admin-row-actions">
+                        <input
+                          type="number"
+                          min={1}
+                          aria-label="並び順"
+                          value={g.sortOrder ?? index + 1}
+                          onChange={(e) => updateRegionGroupSortOrder(g.id, e.target.value)}
+                          style={{ width: 64 }}
+                        />
+                        <MoveIconButton label="上へ" direction="up" onClick={() => moveRegionGroupUp(index)} disabled={index === 0} />
+                        <MoveIconButton label="下へ" direction="down" onClick={() => moveRegionGroupDown(index)} disabled={index === regionGroups.length - 1} />
+                      </span>
+                    </EditCell>
+                    <EditCell label="" end>
+                      <DeleteIconButton label={`「${g.name}」を削除`} onClick={() => removeRegionGroup(g.id)} />
+                    </EditCell>
+                  </EditRow>
                 ))}
-              </div>
-              <button type="button" onClick={addRegionGroup} style={{ marginTop: 12, padding: "8px 14px", fontSize: 14, border: "1px solid #2c6ecb", borderRadius: 6, background: "#2c6ecb", color: "#fff", cursor: "pointer" }}>エリアを追加</button>
-            </div>
-          </div>
-        </div>
+              </EditTable>
+            ) : (
+              <p className="Admin-note">エリアはまだありません。</p>
+            )}
+          </AdminBlock>
         </ProSectionWrapper>
 
-        {/* 近隣店舗表示設定：左＝タイトル・説明、右＝カード（Pro） */}
         <ProSectionWrapper isPro={isPro}>
-        <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap", marginBottom: "24px" }}>
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, color: "#202223" }}>近隣店舗表示設定</span>
-              <ProBadge />
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              チェックを入れると商品ページの在庫一覧の最上部に「近隣店舗」アコーディオンが表示されます。顧客がクリックすると位置情報の許可が求められ、許可すると一番近い店舗がアコーディオン内に表示されます。本社・倉庫など近隣検索から除外したいロケーションは、下のロケーション一覧の「近隣除外」でONにしてください。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, marginBottom: 12 }}>
-                <input type="checkbox" checked={!!future.nearbyFirstEnabled} onChange={(e) => setFuture((f) => ({ ...f, nearbyFirstEnabled: e.target.checked }))} />
-                <span>近隣店舗を表示</span>
-              </label>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>近隣店舗の見出し</label>
-                <input
-                  type="text"
-                  value={future.nearbyHeading ?? ""}
-                  onChange={(e) => setFuture((f) => ({ ...f, nearbyHeading: e.target.value }))}
-                  style={{ ...selectBaseStyle, width: "100%" }}
-                  placeholder="例：近隣店舗（未入力の場合は「近隣店舗」と表示）"
-                />
-                <div style={{ fontSize: 12, color: "#6d7175", marginTop: 4 }}>アコーディオンの見出しに表示する文言です。未入力の場合は「近隣店舗」と表示されます。</div>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>その他ロケーションの見出し</label>
-                <input
-                  type="text"
-                  value={future.nearbyOtherHeading ?? ""}
-                  onChange={(e) => setFuture((f) => ({ ...f, nearbyOtherHeading: e.target.value }))}
-                  style={{ ...selectBaseStyle, width: "100%" }}
-                  placeholder="例：店舗一覧（未入力の場合は見出しは表示されません）"
-                />
-                <div style={{ fontSize: 12, color: "#6d7175", marginTop: 4 }}>近隣店舗を表示にしたとき、近隣店舗の下に並ぶ「その他」ロケーション一覧の直前に表示する見出しです。入力があった場合のみ見出しを表示し、未入力の場合は見出し行は出さずロケーションのみ表示します。</div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <AdminBlock
+            title={<>近隣店舗 <ProBadge /></>}
+            description="オンにすると、在庫の一覧のいちばん上に「近隣店舗」を出します。お客様が位置情報を許可すると、いちばん近い店舗を出します。"
+          >
+            <label>
+              <input type="checkbox" checked={!!future.nearbyFirstEnabled} onChange={setFutureCheck("nearbyFirstEnabled")} />
+              近隣店舗を出す
+            </label>
+            <label>
+              近隣店舗の見出し
+              <input type="text" value={future.nearbyHeading ?? ""} onChange={setFutureText("nearbyHeading")} placeholder="近隣店舗" />
+            </label>
+            <p className="Admin-note">空欄のときは「近隣店舗」と出します。</p>
+            <label>
+              ほかのロケーションの見出し
+              <input type="text" value={future.nearbyOtherHeading ?? ""} onChange={setFutureText("nearbyOtherHeading")} placeholder="例: 店舗一覧" />
+            </label>
+            <p className="Admin-note">近隣店舗の下に並ぶ、ほかのロケーションの上に出す見出しです。空欄のときは見出しを出しません。本社・倉庫などは、下の一覧の「近隣から外す」をオンにします。</p>
+          </AdminBlock>
         </ProSectionWrapper>
 
-        {/* 店舗受取設定：左＝タイトル・説明、右＝カード（Pro） */}
         <ProSectionWrapper isPro={isPro}>
-        <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap", marginBottom: "24px" }}>
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, color: "#202223" }}>店舗受け取りボタン</span>
-              <ProBadge />
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              「この店舗で受け取る」ボタンを表示すると、各ロケーション行に店舗受け取り用のボタンが表示されます。ボタンをタップするとデフォルトでカートに追加されます。「ボタンタップ後にチェックアウトまでリダイレクトする」をONにすると、カートに追加したあとそのままチェックアウトページへ移動します。ボタンの見た目はテーマのカスタマイザーで変更できます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, marginBottom: 12 }}>
-                <input type="checkbox" checked={!!future.showOrderPickButton} onChange={(e) => setFuture((f) => ({ ...f, showOrderPickButton: e.target.checked }))} />
-                <span>「この店舗で受け取る」ボタンを表示</span>
-              </label>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>ボタンラベル</label>
-                <input type="text" value={future.orderPickButtonLabel} onChange={(e) => setFuture((f) => ({ ...f, orderPickButtonLabel: e.target.value }))} style={selectBaseStyle} placeholder="この店舗で受け取る" />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>追加中の表示（読み込み中）</label>
-                <input type="text" value={future.orderPickAddingLabel} onChange={(e) => setFuture((f) => ({ ...f, orderPickAddingLabel: e.target.value }))} style={selectBaseStyle} placeholder="空欄＝ローディングマークのみ" />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>追加後の表示（成功メッセージ）</label>
-                <input type="text" value={future.orderPickAddedLabel} onChange={(e) => setFuture((f) => ({ ...f, orderPickAddedLabel: e.target.value }))} style={selectBaseStyle} placeholder="追加しました" />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫なし時の表示（ボタンではなくテキスト）</label>
-                <input type="text" value={future.orderPickOutOfStockLabel} onChange={(e) => setFuture((f) => ({ ...f, orderPickOutOfStockLabel: e.target.value }))} style={selectBaseStyle} placeholder="Sold Out" />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>カート追加後モーダル：タイトル</label>
-                <input type="text" value={future.orderPickModalTitle} onChange={(e) => setFuture((f) => ({ ...f, orderPickModalTitle: e.target.value }))} style={selectBaseStyle} placeholder="カートに追加しました（{count}点）" />
-                <div style={{ fontSize: 12, color: "#6d7175", marginTop: 4 }}>「{"{count}"}」を点数に置き換えます（例：カートに追加しました（3点））</div>
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>カート追加後モーダル：説明文</label>
-                <textarea value={future.orderPickModalBody} onChange={(e) => setFuture((f) => ({ ...f, orderPickModalBody: e.target.value }))} style={{ ...selectBaseStyle, minHeight: 60 }} placeholder="チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。" rows={3} />
-              </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
-                <input type="checkbox" checked={!!future.orderPickRedirectToCheckout} onChange={(e) => setFuture((f) => ({ ...f, orderPickRedirectToCheckout: e.target.checked }))} />
-                <span>ボタンタップ後にチェックアウトまでリダイレクトする</span>
-              </label>
-            </div>
-          </div>
-        </div>
+          <AdminBlock
+            title={<>店舗受け取りボタン <ProBadge /></>}
+            description="オンにすると、ロケーションごとに「この店舗で受け取る」ボタンを出します。押すとカートに入ります。ボタンの見た目は、テーマのカスタマイザーで変えます。"
+          >
+            <label>
+              <input type="checkbox" checked={!!future.showOrderPickButton} onChange={setFutureCheck("showOrderPickButton")} />
+              「この店舗で受け取る」ボタンを出す
+            </label>
+            <label>
+              ボタンの文字
+              <input type="text" value={future.orderPickButtonLabel} onChange={setFutureText("orderPickButtonLabel")} placeholder="この店舗で受け取る" />
+            </label>
+            <label>
+              カートに入れている間の文字
+              <input type="text" value={future.orderPickAddingLabel} onChange={setFutureText("orderPickAddingLabel")} placeholder="空欄のときは読み込み中のマークだけ" />
+            </label>
+            <label>
+              カートに入ったあとの文字
+              <input type="text" value={future.orderPickAddedLabel} onChange={setFutureText("orderPickAddedLabel")} placeholder="追加しました" />
+            </label>
+            <label>
+              在庫がないときの文字（ボタンの代わりに出す）
+              <input type="text" value={future.orderPickOutOfStockLabel} onChange={setFutureText("orderPickOutOfStockLabel")} placeholder="Sold Out" />
+            </label>
+            <label>
+              カートに入ったあとの窓の見出し
+              <input type="text" value={future.orderPickModalTitle} onChange={setFutureText("orderPickModalTitle")} placeholder="カートに追加しました（{count}点）" />
+            </label>
+            <p className="Admin-note">「{"{count}"}」は点数に置き換わります（例: カートに追加しました（3点））。</p>
+            <label>
+              カートに入ったあとの窓の文
+              <textarea
+                rows={3}
+                value={future.orderPickModalBody}
+                onChange={setFutureText("orderPickModalBody")}
+                placeholder="チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。"
+              />
+            </label>
+            <label>
+              <input type="checkbox" checked={!!future.orderPickRedirectToCheckout} onChange={setFutureCheck("orderPickRedirectToCheckout")} />
+              カートに入れたら、そのままチェックアウトへ進む
+            </label>
+          </AdminBlock>
         </ProSectionWrapper>
 
-        {/* ロケーション名のリンク設定：一括でリンク表示ON/OFF ＋ 行ごとにURL入力 */}
-        <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap", marginBottom: "24px" }}>
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>ロケーション名のリンク設定</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              「リンクを表示する」をONにすると、商品ページの在庫一覧でロケーション名をリンクにできます。下の一覧の「リンクURL」列にURLを入力したロケーションだけがリンク表示され、未入力のロケーションはリンクになりません。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
-                <input type="checkbox" checked={!!future.showLocationLinks} onChange={(e) => setFuture((f) => ({ ...f, showLocationLinks: e.target.checked }))} />
-                <span>リンクを表示する</span>
-              </label>
-              <div style={{ fontSize: 12, color: "#6d7175", marginTop: 8 }}>
-                ONのとき、下の一覧でURLを入力したロケーションのみリンク表示されます。URLが空の行はリンクになりません。
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* タイトル＋説明（カードなし・上段） */}
-        <div style={{ marginBottom: 24 }}>
-          <div
-            style={{
-              fontWeight: 600,
-              fontSize: 14,
-              marginBottom: 4,
-              color: "#202223",
-            }}
-          >
-            ロケーション一覧
-          </div>
-          <div
-            style={{
-              fontSize: 14,
-              color: "#6d7175",
-              lineHeight: 1.5,
-            }}
-          >
-            チェックが入っているロケーションだけが商品ページに表示されます。
-            公開名を入力・保存した場合はその名前で表示され、未入力の場合は Shopify のロケーション名が使われます。
-            並び順は数値と上下ボタンで変更でき、「一覧の並び順を使う」のときはこの順番が商品ページに反映されます。上部固定にしたロケーションは常に先頭に表示され、エリアの選択はできません。
-          </div>
-        </div>
-
-        {/* 100% 幅の設定カード（スマホでは横スクロール） */}
-        <div
-          style={{
-            background: "#ffffff",
-            borderRadius: 12,
-            boxShadow: "0 0 0 1px #e1e3e5",
-            padding: 16,
-          }}
+        <AdminBlock
+          title="ロケーション名のリンク"
+          description="オンにすると、在庫の一覧のロケーション名をリンクにします。リンク先は、下の一覧の「リンク先」に入れたロケーションだけです。"
         >
-          <div
-            ref={tableScrollRef}
-            onWheel={handleTableScrollWheel}
-            style={{
-              overflowX: "auto",
-              WebkitOverflowScrolling: "touch",
-              width: "100%",
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                minWidth: 1000,
-                borderCollapse: "collapse",
-              }}
-            >
-                <thead>
-                  <tr>
-                    <th
-                      style={{
-                        textAlign: "left",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        minWidth: 160,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      ロケーション名
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "left",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        minWidth: 240,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      公開名（表示名）
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "left",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        minWidth: 120,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      エリア
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "center",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        width: 120,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      並び順
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "center",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        width: 100,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      <div>上部固定</div>
-                      {pinnedLocationId && (
-                        <button
-                          type="button"
-                          onClick={() => setPinnedLocationId(null)}
-                          style={{
-                            marginTop: 4,
-                            padding: "2px 8px",
-                            fontSize: 12,
-                            border: "1px solid #c9cccf",
-                            borderRadius: 4,
-                            background: "#fff",
-                            cursor: "pointer",
-                            color: "#6d7175",
-                          }}
-                        >
-                          解除
+          <label>
+            <input type="checkbox" checked={!!future.showLocationLinks} onChange={setFutureCheck("showLocationLinks")} />
+            ロケーション名をリンクにする
+          </label>
+          <p className="Admin-note">「リンク先」が空のロケーションは、リンクになりません。</p>
+        </AdminBlock>
+
+        <AdminBlock
+          wide
+          title="ロケーション一覧"
+          description="「表示」にしたロケーションを商品ページに出します。公開名が空のときは Shopify のロケーション名を出します。"
+        >
+          {/* PC は表、スマホは 1 件 1 枚のカード（8章）。入りきらない PC の表だけ横にスクロールする */}
+          <div className="History-scroll" ref={tableScrollRef} onWheel={handleTableScrollWheel}>
+            <table className="History-table">
+              <thead>
+                <tr>
+                  <th>ロケーション名</th>
+                  <th>公開名</th>
+                  <th>エリア</th>
+                  <th>並び順</th>
+                  <th>
+                    上部固定
+                    {pinnedLocationId ? (
+                      <>
+                        {" "}
+                        <button type="button" className="Admin-tertiary" onClick={() => setPinnedLocationId(null)}>
+                          外す
                         </button>
-                      )}
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "center",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        width: 80,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                    >
-                      表示
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "center",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        width: 90,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                      title="オンストア・本社・倉庫など、近隣検索に含めたくないロケーションでONにします"
-                    >
-                      近隣除外
-                    </th>
-                    <th
-                      style={{
-                        textAlign: "left",
-                        borderBottom: "1px solid #c9cccf",
-                        padding: "8px 12px",
-                        minWidth: 200,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: "#6d7175",
-                      }}
-                      title="「リンクを表示する」がONのとき、入力したURLがロケーション名のリンク先になります。空欄はリンクなし"
-                    >
-                      リンクURL
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, index) => (
-                    <tr key={row.locationId}>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          minWidth: 160,
-                          fontSize: 14,
-                          color: "#202223",
-                        }}
-                      >
+                      </>
+                    ) : null}
+                  </th>
+                  <th>表示</th>
+                  <th title="本社・倉庫など、近隣店舗に出したくないロケーションでオンにします">近隣から外す</th>
+                  <th title="「ロケーション名をリンクにする」がオンのとき、ここに入れた URL がリンク先になります">リンク先</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row.locationId}>
+                    <td data-label="ロケーション名" className="History-text">
+                      <div>
                         <div>{row.shopifyName}</div>
                         {(row.hasShipping || row.hasLocalDelivery || row.storePickupEnabled) && (
-                          <div
-                            style={{
-                              fontSize: 13,
-                              color: "#6d7175",
-                              marginTop: 4,
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 2,
-                            }}
-                          >
-                            {row.hasShipping && <div>配送対応</div>}
-                            {row.hasLocalDelivery && <div>ローカルデリバリー対応</div>}
-                            {row.storePickupEnabled && <div>店舗受け取り対応</div>}
+                          <div className="Admin-note">
+                            {[
+                              row.hasShipping && "配送できる",
+                              row.hasLocalDelivery && "ローカルデリバリーできる",
+                              row.storePickupEnabled && "店舗受け取りできる",
+                            ].filter(Boolean).join("・")}
                           </div>
                         )}
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          minWidth: 240,
-                        }}
-                      >
+                      </div>
+                    </td>
+                    <td data-label="公開名" className="History-text">
+                      <input
+                        aria-label={`${row.shopifyName}の公開名`}
+                        value={row.publicName}
+                        onChange={(e) => updateRow(row.locationId, { publicName: e.target.value })}
+                      />
+                    </td>
+                    <td data-label="エリア" className="History-text">
+                      {!isPro ? (
+                        <span className="Admin-note" title="Pro プランで変えられます">
+                          {row.regionGroupId
+                            ? (regionGroups.find((g) => g.id === row.regionGroupId)?.name ?? "—")
+                            : "—"}
+                        </span>
+                      ) : row.locationId === pinnedLocationId ? (
+                        <span className="Admin-note">上部固定のロケーションは、エリアを選べません</span>
+                      ) : (
+                        <select
+                          aria-label={`${row.shopifyName}のエリア`}
+                          value={row.regionGroupId || ""}
+                          onChange={(e) => updateRowRegionGroup(row.locationId, e.target.value)}
+                        >
+                          <option value="">なし</option>
+                          {regionGroups.map((g) => (
+                            <option key={g.id} value={g.id}>{g.name}</option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td data-label="並び順" className="History-keep">
+                      <span className="Admin-row-actions">
                         <input
-                          value={row.publicName}
-                          onChange={(e) =>
-                            updateRow(row.locationId, {
-                              publicName: e.target.value,
-                            })
-                          }
-                          style={{
-                            width: "100%",
-                            padding: "6px 8px",
-                            borderRadius: 4,
-                            border: "1px solid #c9cccf",
-                            fontSize: 14,
-                            boxSizing: "border-box",
+                          type="number"
+                          min={1}
+                          aria-label={`${row.shopifyName}の並び順`}
+                          value={row.sortOrder}
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value, 10);
+                            if (!Number.isFinite(v) || v < 1) return;
+                            setRows((prev) =>
+                              prev
+                                .map((r) =>
+                                  r.locationId === row.locationId ? { ...r, sortOrder: v } : r
+                                )
+                                .sort((a, b) => a.sortOrder - b.sortOrder)
+                            );
                           }}
+                          style={{ width: 64, marginTop: 0 }}
                         />
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          minWidth: 120,
-                          verticalAlign: "middle",
-                          ...(!isPro ? { background: "rgba(240,240,240,0.5)", color: "#6d7175" } : {}),
-                        }}
-                      >
-                        {!isPro ? (
-                          <span style={{ fontSize: 13, color: "#6d7175" }} title="Proプランで編集可能">
-                            {row.regionGroupId
-                              ? (regionGroups.find((g) => g.id === row.regionGroupId)?.name ?? "—")
-                              : "—"}
-                          </span>
-                        ) : row.locationId === pinnedLocationId ? (
-                          <span style={{ fontSize: 13, color: "#6d7175" }}>上部固定のためエリアは変更できません</span>
-                        ) : (
-                          <select
-                            value={row.regionGroupId || ""}
-                            onChange={(e) => updateRowRegionGroup(row.locationId, e.target.value)}
-                            style={{ ...selectBaseStyle, minWidth: 100 }}
-                          >
-                            <option value="">未設定</option>
-                            {regionGroups.map((g) => (
-                              <option key={g.id} value={g.id}>{g.name}</option>
-                            ))}
-                          </select>
-                        )}
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          width: 120,
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
-                          <input
-                            type="number"
-                            min={1}
-                            value={row.sortOrder}
-                            onChange={(e) => {
-                              const v = parseInt(e.target.value, 10);
-                              if (!Number.isFinite(v) || v < 1) return;
-                              setRows((prev) =>
-                                prev
-                                  .map((r) =>
-                                    r.locationId === row.locationId ? { ...r, sortOrder: v } : r
-                                  )
-                                  .sort((a, b) => a.sortOrder - b.sortOrder)
-                              );
-                            }}
-                            style={{
-                              width: 44,
-                              padding: "4px 6px",
-                              borderRadius: 4,
-                              border: "1px solid #c9cccf",
-                              fontSize: 14,
-                              textAlign: "center",
-                              boxSizing: "border-box",
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => moveRowUp(row.locationId)}
-                            disabled={index === 0}
-                            style={{
-                              padding: "4px 8px",
-                              borderRadius: 4,
-                              border: "1px solid #c9cccf",
-                              background: "#fff",
-                              fontSize: 14,
-                              cursor: index === 0 ? "not-allowed" : "pointer",
-                              opacity: index === 0 ? 0.5 : 1,
-                            }}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveRowDown(row.locationId)}
-                            disabled={index === rows.length - 1}
-                            style={{
-                              padding: "4px 8px",
-                              borderRadius: 4,
-                              border: "1px solid #c9cccf",
-                              background: "#fff",
-                              fontSize: 14,
-                              cursor: index === rows.length - 1 ? "not-allowed" : "pointer",
-                              opacity: index === rows.length - 1 ? 0.5 : 1,
-                            }}
-                          >
-                            ↓
-                          </button>
-                        </div>
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          width: 100,
-                          textAlign: "center",
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          name="pinnedLocationId"
-                          value={row.locationId}
-                          checked={pinnedLocationId === row.locationId}
-                          onChange={() => setPinnedLocationId(row.locationId)}
-                          style={{ width: 16, height: 16 }}
-                        />
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          textAlign: "center",
-                        }}
-                      >
+                        <MoveIconButton label="上へ" direction="up" onClick={() => moveRowUp(row.locationId)} disabled={index === 0} />
+                        <MoveIconButton label="下へ" direction="down" onClick={() => moveRowDown(row.locationId)} disabled={index === rows.length - 1} />
+                      </span>
+                    </td>
+                    <td data-label="上部固定" className="History-keep">
+                      <input
+                        type="radio"
+                        name="pinnedLocationId"
+                        aria-label={`${row.shopifyName}を上部固定にする`}
+                        value={row.locationId}
+                        checked={pinnedLocationId === row.locationId}
+                        onChange={() => setPinnedLocationId(row.locationId)}
+                      />
+                    </td>
+                    <td data-label="表示" className="History-keep">
+                      <input
+                        type="checkbox"
+                        aria-label={`${row.shopifyName}を表示する`}
+                        checked={row.enabled}
+                        onChange={(e) => updateRow(row.locationId, { enabled: e.target.checked })}
+                      />
+                    </td>
+                    <td data-label="近隣から外す" className="History-keep">
+                      {!isPro ? (
+                        <span className="Admin-note" title="Pro プランで変えられます">
+                          {row.excludeFromNearby ? "オン" : "—"}
+                        </span>
+                      ) : (
                         <input
                           type="checkbox"
-                          checked={row.enabled}
-                          onChange={(e) =>
-                            updateRow(row.locationId, {
-                              enabled: e.target.checked,
-                            })
-                          }
-                          style={{ width: 16, height: 16 }}
+                          aria-label={`${row.shopifyName}を近隣店舗から外す`}
+                          checked={!!row.excludeFromNearby}
+                          onChange={(e) => updateRow(row.locationId, { excludeFromNearby: e.target.checked })}
                         />
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          textAlign: "center",
-                          verticalAlign: "middle",
-                          ...(!isPro ? { background: "rgba(240,240,240,0.5)" } : {}),
-                        }}
-                      >
-                        {!isPro ? (
-                          <span style={{ fontSize: 13, color: "#6d7175" }} title="Proプランで編集可能">
-                            {row.excludeFromNearby ? "ON" : "—"}
-                          </span>
-                        ) : (
-                          <input
-                            type="checkbox"
-                            checked={!!row.excludeFromNearby}
-                            onChange={(e) =>
-                              updateRow(row.locationId, {
-                                excludeFromNearby: e.target.checked,
-                              })
-                            }
-                            style={{ width: 16, height: 16 }}
-                            title="ONにすると近隣店舗の検索対象から外れます（本社・倉庫など）"
-                          />
-                        )}
-                      </td>
-                      <td
-                        style={{
-                          borderBottom: "1px solid #e1e3e5",
-                          padding: "8px 12px",
-                          minWidth: 200,
-                        }}
-                      >
-                        <input
-                          type="text"
-                          value={row.linkUrl ?? ""}
-                          onChange={(e) =>
-                            updateRow(row.locationId, {
-                              linkUrl: e.target.value,
-                            })
-                          }
-                          placeholder="例: /pages/store-a または https://..."
-                          style={{
-                            width: "100%",
-                            minWidth: 160,
-                            padding: "6px 8px",
-                            borderRadius: 4,
-                            border: "1px solid #c9cccf",
-                            fontSize: 14,
-                            boxSizing: "border-box",
-                          }}
-                          title="「リンクを表示する」がONのときのみ反映。空欄はリンクなし"
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      )}
+                    </td>
+                    <td data-label="リンク先" className="History-text">
+                      <input
+                        type="text"
+                        aria-label={`${row.shopifyName}のリンク先`}
+                        value={row.linkUrl ?? ""}
+                        onChange={(e) => updateRow(row.locationId, { linkUrl: e.target.value })}
+                        placeholder="例: /pages/store-a または https://..."
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </AdminBlock>
       </div>
-
-      {/* 固定フッター：変更時または保存直後（「保存しました」を約3秒表示） */}
-      {(isDirty || showSavedFeedback) && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            background: "#fff",
-            borderTop: "1px solid #e1e3e5",
-            padding: "12px 24px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            boxShadow: "0 -2px 6px rgba(0,0,0,0.06)",
-            zIndex: 100,
-          }}
-        >
-          <span style={{ fontSize: 14, color: "#6d7175" }}>
-            {showSavedFeedback && !isDirty ? "保存しました" : footerStatusText}
-          </span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={saving || (showSavedFeedback && !isDirty)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 6,
-                border: "1px solid #c9cccf",
-                background: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: saving || (showSavedFeedback && !isDirty) ? "not-allowed" : "pointer",
-                color: "#202223",
-              }}
-            >
-              破棄
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || (showSavedFeedback && !isDirty)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 6,
-                border: "none",
-                background: "#2c6ecb",
-                color: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: saving || (showSavedFeedback && !isDirty) ? "not-allowed" : "pointer",
-              }}
-            >
-              {saving ? "保存中..." : "保存"}
-            </button>
-          </div>
-        </div>
-      )}
     </s-page>
   );
 }
