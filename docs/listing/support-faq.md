@@ -51,7 +51,7 @@ Q. テーマのコードは変わりますか。
 A. 変わりません。テーマエディタでアプリのブロックを足すだけです。外すときはブロックを削除してください。
 
 Q. アンインストールすると設定はどうなりますか。
-A. 設定は、ストアの中（メタフィールド）に残ります。分析の数はアプリのデータベースにあり、アンインストールの 48 時間後に削除します。詳しくはプライバシーポリシー（{{PRIVACY_URL}}）をご覧ください。
+A. 設定は、ストアの中（メタフィールド）に残ります。分析の数はアプリのデータベースにあり、アンインストールの 48 時間後に削除します（その前に入れ直したときは削除しません）。詳しくはプライバシーポリシー（{{PRIVACY_URL}}）をご覧ください。
 
 Q. 対応している言語は。
 A. 管理画面とブロックの設定は日本語です。
@@ -117,5 +117,5 @@ Q. Does the app change my theme code?
 A. No. You add an app block in the theme editor. Remove the block to stop showing it.
 
 Q. What happens to my settings when I uninstall?
-A. Settings and analytics counts stay in your store (metafields). See our privacy policy ({{PRIVACY_URL}}).
+A. Settings stay in your store (metafields). Analytics counts are kept in our database and deleted 48 hours after you uninstall (not if you install the app again before then). See our privacy policy ({{PRIVACY_URL}}).
 ```

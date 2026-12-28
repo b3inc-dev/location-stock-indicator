@@ -63,7 +63,7 @@
 - 店舗の情報: ストアのドメイン、Shopify から発行されるアクセストークン
 - 在庫とロケーションの情報: 商品のバリエーションごとの在庫数、ロケーションの名前・住所・位置・受け取りや配送の設定（Shopify の API から読むだけで、本アプリのデータベースには保存しません。下の利用の数に入るロケーション ID を除きます）
 - 店舗の設定: 在庫の表示のしかた、ロケーションの表示名・リンク・並び順など（店舗の Shopify ストアの中に保存します）
-- 利用の数（Pro プラン）: 日ごと・ロケーションごとの、表示とボタンのクリックの回数だけ（本アプリのデータベースに保存します）
+- 利用の数（Pro プラン）: 日ごとの、表示とボタンのクリックの回数（全体と、ロケーションごと）だけ（本アプリのデータベースに保存します）
 - 料金の情報: 契約しているプランとロケーション数（使用量の請求のため）
 
 本アプリは、お客様の氏名・メールアドレス・電話番号・住所・支払いの情報を集めません。
@@ -129,7 +129,7 @@ Last updated: {{UPDATED_DATE}}
 - Store information: the store's myshopify domain and the access token issued by Shopify
 - Inventory and location information: stock quantities per variant, and location names, addresses, coordinates, and pickup and shipping settings (read from the Shopify API; not saved in our database, except the location IDs in the usage counts below)
 - Merchant settings: how stock is shown, location display names, links and order (saved in the merchant's Shopify store)
-- Usage counts (Pro plan): only daily counts of views and button clicks per location (saved in our database)
+- Usage counts (Pro plan): only daily counts of views and button clicks, in total and per location (saved in our database)
 - Billing information: the merchant's plan and number of locations (for usage charges)
 
 The App does not collect shoppers' names, email addresses, phone numbers, addresses or payment information.

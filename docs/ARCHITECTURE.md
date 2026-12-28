@@ -118,7 +118,7 @@
 | variant + inventoryLevels + config metafield | `apps.location-stock.js` | （設定画面は別クエリ） |
 | deliveryProfiles → hasShipping / hasLocalDelivery | 同左（`isLocalDeliveryMethodName` 含む） | `app.locations.jsx` に**同様のクエリ／判定ロジックが重複** |
 | shop plan / locations count | `getShopPlan` | 同 |
-| analytics metafield | `analytics.server.js` | 同経由 |
+| analytics（DB の `AnalyticsDaily`、#125 より前はメタフィールド） | `analyticsStore.server.js`（記録）・`analytics.server.js`（表示） | 同経由 |
 
 ## 9. variant 変更時の再取得
 
