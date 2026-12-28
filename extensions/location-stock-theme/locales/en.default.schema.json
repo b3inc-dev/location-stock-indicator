@@ -1,4 +1,5 @@
 {
+  "name": "Location stock indicator",
   "settings": {
     "header_title_layout": {
       "content": "タイトルとレイアウト"
@@ -11,7 +12,8 @@
       "label": "タイトルの見出しレベル",
       "info": "見た目のサイズは「タイトルの文字サイズ」で調整します。",
       "options": {
-        "h3": "H3（既定）"
+        "h3": "H3（既定）",
+        "h2": "H2"
       }
     },
     "heading_align": {

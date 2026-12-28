@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const BLOCK = "extensions/location-stock-theme/blocks/location-stock-indicator.liquid";
 const LOCALES = "extensions/location-stock-theme/locales/";
-// 移す前の日本語の設定名（2026-12-27 の main のブロックから取り出した 91 個）
+// 移す前の設定名（2026-12-27 の main のブロックから取り出した 91 個と、12/28 に足したブロック名・H2 の 2 個）
 const FIXED = JSON.parse(readFileSync("tests/theme/schema-ja.fixed.json", "utf8"));
 
 function schema() {
@@ -37,6 +37,15 @@ test("schema に日本語の設定名がじかに残っていない（既定の�
   const left = [];
   JSON.stringify(schema(), (k, v) => {
     if (typeof v === "string" && k !== "default" && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v)) left.push(`${k}: ${v}`);
+    return v;
+  });
+  assert.deepEqual(left, []);
+});
+
+test("テーマエディタに出る名前・設定名（name・label・info・content）は、英語も日本語もじかに書かず t: キー", () => {
+  const left = [];
+  JSON.stringify(schema(), (k, v) => {
+    if (typeof v === "string" && ["name", "label", "info", "content", "placeholder"].includes(k) && !v.startsWith("t:")) left.push(`${k}: ${v}`);
     return v;
   });
   assert.deepEqual(left, []);
