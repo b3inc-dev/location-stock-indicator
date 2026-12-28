@@ -55,6 +55,8 @@ export async function recordAnalyticsEventDb(db, shop, dateStr, eventType, paylo
   if (!shop || !isNearToday(dateStr, now)) return;
   const rows = incrementsFor(eventType, payload);
   if (rows.length === 0) return;
+  // incrementsFor は全体の行（locationId が空）を先に返す。店舗ごとの行が上限で入らなくても、
+  // 全体の回数（クリック数など）は必ず数えるため。
   await db.$transaction(
     rows.map(({ metric, locationId }) =>
       locationId === ""
@@ -63,7 +65,8 @@ export async function recordAnalyticsEventDb(db, shop, dateStr, eventType, paylo
         VALUES (${shop}, ${dateStr}, ${metric}, ${locationId}, 1)
         ON CONFLICT ("shop", "date", "metric", "locationId")
         DO UPDATE SET "count" = "AnalyticsDaily"."count" + 1`
-        : // 店舗ごとの行は、新しい行を作るときだけ上限を見る（あと少しの超えは同時の書き込みで起きうるが、増え続けはしない）
+        : // 店舗ごとの行は、新しい行を作るときだけ上限を見る。同時の書き込みでは、上限を少し超えることも、
+          // 上限ちょうどのときにまれに 1 件数え落ちることもある（数え続けると行が増え続ける心配よりは小さい）。
           db.$executeRaw`
         INSERT INTO "AnalyticsDaily" ("shop", "date", "metric", "locationId", "count")
         SELECT ${shop}, ${dateStr}, ${metric}, ${locationId}, 1

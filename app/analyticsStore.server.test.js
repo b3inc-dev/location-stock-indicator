@@ -27,7 +27,9 @@ function fakeDb() {
         const [shop, date, metric, locationId] = values;
         const key = JSON.stringify([shop, date, metric, locationId]);
         if (capped && !rows.has(key)) {
-          const cap = values[7];
+          // 上限つきの SQL の差し込み: shop, date, metric, locationId, shop, date, metric, 上限, …
+          const CAP_INDEX = 7;
+          const cap = values[CAP_INDEX];
           const same = [...rows.values()].filter((r) => r.shop === shop && r.date === date && r.metric === metric);
           if (same.length >= cap) return 0;
         }
