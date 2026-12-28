@@ -50,3 +50,11 @@ test("テーマエディタに出る名前・設定名（name・label・info・c
   });
   assert.deepEqual(left, []);
 });
+
+test("ブロック名は Shopify の上限 25 文字以下（ja・en とも）", () => {
+  // 2 つ目のブロックを足すときは、キーを blocks.<名前>.name にする
+  for (const f of ["ja.schema.json", "en.default.schema.json"]) {
+    const name = lookup(locale(f), schema().name.slice(2));
+    assert.ok([...name].length <= 25, `${f}: ${name}`);
+  }
+});
