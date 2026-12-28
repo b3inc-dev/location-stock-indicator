@@ -32,6 +32,57 @@ const JA_FIXED = {
   "home.plan.devStoreFree": "開発ストアなので、料金はかかりません。",
   "home.locations.kicker": "ロケーションの数",
   "home.locations.unit": "か所",
+  "settings.error.loadShop": "お店の情報を読み取れませんでした。画面を開き直してから、もう一度お試しください。",
+  "settings.error.loadShopOnSave": "お店の情報を読み取れませんでした。画面を開き直してから、もう一度保存してください。",
+  "settings.error.saveFailed": "保存に失敗しました。",
+  "settings.error.shopify": "Shopify に保存できませんでした。時間をおいて、もう一度保存してください。",
+  "settings.toast.saved": "保存しました",
+  "settings.error.heading": "保存できませんでした",
+  "settings.heading": "在庫表示設定",
+  "settings.save": "保存",
+  "settings.discard": "破棄",
+  "settings.thresholds.title": "在庫の境目",
+  "settings.thresholds.description": "在庫数がいくつのときに「在庫なし」「残りわずか」「在庫あり」とするかを決めます。2 つの数の間は「残りわずか」になります。",
+  "settings.symbols.title": "在庫マーク",
+  "settings.symbols.description": "商品ページの在庫と凡例に出すマークです。絵文字（例: 😊 / ⚠️ / ❌）も使えます。",
+  "settings.quantity.title": "在庫数の前後の文字",
+  "settings.quantity.description": "在庫数の前に付ける言葉と、数を囲む文字です。在庫数を出すかどうかは、テーマのアプリブロックで決めます。",
+  "settings.labels.title": "在庫の状態の言葉",
+  "settings.labels.description": "マークと一緒に出す言葉です。凡例と在庫の一覧の両方で使います。",
+  "settings.messages.title": "お知らせの文",
+  "settings.messages.description": "読み込み中・在庫がないとき・読み込めなかったときに商品ページに出す文です。空欄のときはアプリの決まりの文を出します。",
+  "settings.notice.title": "注意書き",
+  "settings.notice.description": "すべての商品ページに同じように出したい注意書きです。",
+  "settings.display.title": "表示のしかた",
+  "settings.display.description": "凡例と注意書きを出すか、1 行に何を出すか、区切りの文字を決めます。位置や色は、テーマのカスタマイザーで変えます。",
+  "settings.thresholds.outMax": "この数以下は「在庫なし」",
+  "settings.thresholds.inMin": "この数以上は「在庫あり」",
+  "settings.status.inStock": "在庫あり",
+  "settings.status.lowStock": "残りわずか",
+  "settings.status.outOfStock": "在庫なし",
+  "settings.quantity.label": "在庫数の前の言葉",
+  "settings.quantity.before": "数の前に付ける文字",
+  "settings.quantity.after": "数の後ろに付ける文字",
+  "settings.messages.loading": "読み込み中",
+  "settings.messages.empty": "在庫がないとき",
+  "settings.messages.error": "読み込めなかったとき",
+  "settings.notice.text": "注意書きの文",
+  "settings.display.showLegend": "凡例を出す",
+  "settings.display.showNotice": "注意書きを出す（文は「注意書き」で入力）",
+  "settings.display.rowContent": "1 行に出すもの",
+  "settings.display.separator": "区切りの文字（ロケーション名と在庫の間）",
+  "settings.quantity.labelPlaceholder": "例: 在庫",
+  "settings.labels.inStockPlaceholder": "例: 在庫あり",
+  "settings.labels.lowStockPlaceholder": "例: 残りわずか",
+  "settings.labels.outOfStockPlaceholder": "例: 在庫なし",
+  "settings.notice.placeholder": "例: 在庫は店舗間で移動する場合があります。ご来店前に店舗へ在庫をご確認ください。",
+  "settings.display.mode.symbol_only": "マークだけ（◯△✕）",
+  "settings.display.mode.symbol_and_quantity": "マーク＋在庫数",
+  "settings.display.mode.symbol_quantity_label": "マーク＋在庫数＋言葉",
+  "settings.display.mode.quantity_only": "在庫数だけ",
+  "settings.display.mode.quantity_label": "在庫数＋言葉",
+  "settings.quantity.beforePlaceholder": "例: (",
+  "settings.quantity.afterPlaceholder": "例: )",
 };
 
 test("日本語の表示は移す前と 1 文字も変わらない", () => {
@@ -101,7 +152,7 @@ test("画面で使っている t(\"…\") のキーはすべて ja.js にある"
 });
 
 // 辞書に移し終えた画面には、日本語の文字をじかに書かない（コメントは除く）
-const MOVED_SCREENS = ["app/routes/app._index.jsx"];
+const MOVED_SCREENS = ["app/routes/app._index.jsx", "app/routes/app.settings.jsx"];
 
 test("移し終えた画面に日本語の文がじかに残っていない", () => {
   for (const file of MOVED_SCREENS) {
@@ -113,4 +164,24 @@ test("移し終えた画面に日本語の文がじかに残っていない", ()
     });
     assert.deepEqual(left, [], file);
   }
+});
+
+test("サーバーから返す errorKey もすべて ja.js にある（画面で t(errorKey) にする）", () => {
+  const files = walk("app").filter((f) => /\.(jsx|tsx|js)$/.test(f) && !f.includes(".test."));
+  for (const f of files) {
+    for (const m of readFileSync(f, "utf8").matchAll(/errorKey: "([\w.]+)"/g)) assert.ok(m[1] in DICTIONARIES.ja, `${f}: ${m[1]}`);
+  }
+});
+
+test("在庫表示設定で空欄のときの、商品ページ向けの既定の文は移す前と同じ", async () => {
+  const { STOREFRONT_DEFAULT_TEXTS } = await import("../../app/utils/storefrontDefaultTexts.js");
+  assert.deepEqual(STOREFRONT_DEFAULT_TEXTS, {
+    quantityLabel: "在庫",
+    labels: { inStock: "在庫あり", lowStock: "残りわずか", outOfStock: "在庫なし" },
+    messages: {
+      loading: "在庫を読み込み中...",
+      empty: "現在、この商品の店舗在庫はありません。",
+      error: "在庫情報の取得に失敗しました。時間をおいて再度お試しください。",
+    },
+  });
 });
