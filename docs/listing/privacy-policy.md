@@ -1,6 +1,6 @@
 # プライバシーポリシーの案 — Location Stock（公開版）
 
-- 中身は `main`（`16d198e`）と PR #48/#50 のコードに合わせた。**コードが変わったら、この文も直す**（`prisma/schema.prisma`・`app/utils/complianceWebhook.js`・`app/analytics.server.js`・テーマの JS）。
+- 中身は `main`（`16d198e`）と PR #48/#50 のコードに合わせた。分析の数の置き場は PR #125（アプリの Postgres の `AnalyticsDaily`）に合わせた（#125 が main に入るまでは、メタフィールドに書く今の本番と違う）。**コードが変わったら、この文も直す**（`prisma/schema.prisma`・`app/utils/complianceWebhook.js`・`app/analytics.server.js`・テーマの JS）。
 - 1 章は根拠（公開しない）。2 章（日本語）と 3 章（English）が公開する本文。`{{…}}` は T が入れる【T】。
 
 ---
@@ -12,6 +12,7 @@
 | テーブル | 中身 | 消える時 |
 |---|---|---|
 | `Session` | 店のドメイン、アクセストークン・リフレッシュトークン、スコープ、期限（スタッフの氏名・メールの欄もあるが、【推測】オフラインのトークンだけなのでふつうは空） | `app/uninstalled`（`webhooks.app.uninstalled.jsx`）と `shop/redact` |
+| `AnalyticsDaily`（PR #125 で増える） | 店のドメイン・日付・数の種類（エリアの表示・近い店舗・受け取り）・ロケーション ID・回数だけ。Pro のときだけ書く【事実: `app/analyticsStore.server.js`】 | `shop/redact`（`app/uninstalled` では消さない）【事実: `app/utils/complianceWebhook.js`】 |
 | `AppUsageReport`（PR #50 で増える） | 請求期間・プラン・ロケーション数・送った単位・結果 | **今は消さない**【T】 |
 
 - 在庫・ロケーション・配送の設定は DB に入れない。App Proxy が配送の設定と店の設定を、サーバーのメモリに少しのあいだだけ覚える（`app/utils/shortCache.js`「プロセス内の短命キャッシュ」）【事実】。
@@ -21,9 +22,9 @@
 | キー | 中身 |
 |---|---|
 | `location_stock.config` | 在庫表示・ロケーション（表示名・リンク URL・エリア・並び順）・受け取りボタンなどの設定 |
-| `location_stock.analytics_YYYY_MM` | 日ごとの数だけ: エリアの表示回数・近い店舗のクリック数・受け取りボタンのクリック数（ロケーション ID ごと）。Pro のときだけ書く |
+| `location_stock.analytics_YYYY_MM` | #125 より前の分析の数（日ごとの数だけ）。#125 のあとは書かない。分析の画面は、この古い数と DB の数を足して見せる |
 
-- ショップに付くメタフィールドなので、**アンインストールしても残る**。アンインストールのあとはトークンが無く、アプリからは消せない【事実: #40 の 4.1「データ」の行】。古い月の分析を消す処理も無い【事実: `analytics.server.js` に削除が無い】。
+- ショップに付くメタフィールドなので、**アンインストールしても残る**。アンインストールのあとはトークンが無く、アプリからは消せない【事実: #40 の 4.1「データ」の行】。古い月の分析を消す処理も無い【事実: `analytics.server.js` に削除が無い】。#125 のあとに増えるのは設定だけで、分析の数はアプリの DB に入る。
 
 ### 1.3 ストアのお客様のブラウザ【事実: `extensions/location-stock-theme/assets/location-stock-indicator.js`】
 
@@ -41,7 +42,7 @@
 
 ### 1.5 決まっていない・合っていないこと【T】
 
-- 設定と分析のメタフィールドがアンインストールのあと残ること。本文ではそのまま書いた（店が Shopify の管理画面やアプリを入れ直して消せる、とは書いていない。消し方を用意するなら別の PR）。
+- 設定のメタフィールド（と #125 より前の分析の数）がアンインストールのあと残ること。本文ではそのまま書いた（店が Shopify の管理画面やアプリを入れ直して消せる、とは書いていない。消し方を用意するなら別の PR）。
 - `AppUsageReport` を `shop/redact` で消すか（POS Stock と同じ論点）。
 - サーバーの地域とログの保存日数。
 - POS Lite（PR #21〜#23）を入れると注文・顧客に触れる。そのときはこの文を作り直す。
@@ -62,7 +63,7 @@
 - 店舗の情報: ストアのドメイン、Shopify から発行されるアクセストークン
 - 在庫とロケーションの情報: 商品のバリエーションごとの在庫数、ロケーションの名前・住所・位置・受け取りや配送の設定（Shopify の API から読むだけで、本アプリのデータベースには保存しません）
 - 店舗の設定: 在庫の表示のしかた、ロケーションの表示名・リンク・並び順など（店舗の Shopify ストアの中に保存します）
-- 利用の数（Pro プラン）: 日ごと・ロケーションごとの、表示とボタンのクリックの回数だけ（店舗の Shopify ストアの中に保存します）
+- 利用の数（Pro プラン）: 日ごと・ロケーションごとの、表示とボタンのクリックの回数だけ（本アプリのデータベースに保存します）
 - 料金の情報: 契約しているプランとロケーション数（使用量の請求のため）
 
 本アプリは、お客様の氏名・メールアドレス・電話番号・住所・支払いの情報を集めません。
@@ -80,15 +81,15 @@
 
 ## 3. 保存する場所と、渡す先
 
-- 本アプリのサーバーとデータベース（ホスティング: Render。地域: {{SERVER_REGION}}）: アクセストークンと料金の記録だけ
-- 店舗の Shopify ストアの中（ショップのメタフィールド）: 設定と利用の数
+- 本アプリのサーバーとデータベース（ホスティング: Render。地域: {{SERVER_REGION}}）: アクセストークン・料金の記録・利用の数
+- 店舗の Shopify ストアの中（ショップのメタフィールド）: 設定
 
 情報を渡すのは、本アプリを動かすための Shopify（API と請求）とホスティングの会社だけです。法令で求められたときを除き、ほかの第三者には渡しません。通信は HTTPS で暗号化しています。
 
 ## 4. 保存する期間と削除
 
-- 本アプリをアンインストールすると、すぐにアクセストークンを削除します。アンインストールの 48 時間後に Shopify から届く削除の依頼（shop/redact）でも、もう一度削除します（その前にもう一度インストールした場合は削除しません）。
-- 設定と利用の数は、店舗の Shopify ストアの中に保存しているため、アンインストールのあとも店舗のストアに残ります。アンインストールのあとは、本アプリからは削除できません。削除を希望する店舗は、アンインストールの前に {{SUPPORT_EMAIL}} にご連絡ください。
+- 本アプリをアンインストールすると、すぐにアクセストークンを削除します。アンインストールの 48 時間後に Shopify から届く削除の依頼（shop/redact）で、アクセストークンと利用の数を削除します（その前にもう一度インストールした場合は削除しません）。
+- 設定は、店舗の Shopify ストアの中に保存しているため、アンインストールのあとも店舗のストアに残ります。アンインストールのあとは、本アプリからは削除できません。削除を希望する店舗は、アンインストールの前に {{SUPPORT_EMAIL}} にご連絡ください。
 - {{USAGE_RECORD_RETENTION}}
 - お客様ごとのデータを持たないため、Shopify からのお客様のデータの開示・削除の依頼（customers/data_request・customers/redact）では、渡すものも削除するものもありません。
 - サーバーのログは {{LOG_RETENTION_DAYS}} 日で消えます。
@@ -128,7 +129,7 @@ Last updated: {{UPDATED_DATE}}
 - Store information: the store's myshopify domain and the access token issued by Shopify
 - Inventory and location information: stock quantities per variant, and location names, addresses, coordinates, and pickup and shipping settings (read from the Shopify API; not saved in our database)
 - Merchant settings: how stock is shown, location display names, links and order (saved in the merchant's Shopify store)
-- Usage counts (Pro plan): only daily counts of views and button clicks per location (saved in the merchant's Shopify store)
+- Usage counts (Pro plan): only daily counts of views and button clicks per location (saved in our database)
 - Billing information: the merchant's plan and number of locations (for usage charges)
 
 The App does not collect shoppers' names, email addresses, phone numbers, addresses or payment information.
@@ -146,15 +147,15 @@ We do not use this information for advertising or for any purpose unrelated to t
 
 ## 3. Where it is stored and who receives it
 
-- Our servers and database (hosted on Render, region: {{SERVER_REGION}}): only the access token and billing records
-- The merchant's Shopify store (shop metafields): settings and usage counts
+- Our servers and database (hosted on Render, region: {{SERVER_REGION}}): the access token, billing records and usage counts
+- The merchant's Shopify store (shop metafields): settings
 
 We share information only with Shopify (API and billing) and our hosting provider, as needed to run the App, unless the law requires otherwise. All traffic is encrypted with HTTPS.
 
 ## 4. Retention and deletion
 
-- When the App is uninstalled, we delete the access token right away. We delete it again when Shopify sends the shop/redact request 48 hours after uninstall (unless the App was installed again).
-- Settings and usage counts are saved in the merchant's Shopify store, so they stay in the store after uninstall. After uninstall, the App can no longer delete them. Merchants who want them deleted should contact {{SUPPORT_EMAIL}} before uninstalling.
+- When the App is uninstalled, we delete the access token right away. When Shopify sends the shop/redact request 48 hours after uninstall, we delete the access token and the usage counts (unless the App was installed again).
+- Settings are saved in the merchant's Shopify store, so they stay in the store after uninstall. After uninstall, the App can no longer delete them. Merchants who want them deleted should contact {{SUPPORT_EMAIL}} before uninstalling.
 - {{USAGE_RECORD_RETENTION_EN}}
 - We hold no data per shopper, so there is nothing to provide or delete for customers/data_request or customers/redact.
 - Server logs are deleted after {{LOG_RETENTION_DAYS}} days.

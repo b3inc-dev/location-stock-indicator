@@ -602,7 +602,7 @@
 | **アプリ名（公開用）** | Location Stock（`shopify.app.public.toml` の `name`） |
 | **フレームワーク** | React Router v7（Shopify App Remix 系）、Node.js |
 | **言語** | JavaScript（app）、Liquid（Theme App Extension） |
-| **セッション・DB** | Prisma + SQLite（セッションストア。分析データはメタフィールド） |
+| **セッション・DB** | Prisma + PostgreSQL（セッションストアと分析の日ごとの回数 `AnalyticsDaily`。PR #125 より前の分析はメタフィールド） |
 | **デプロイ** | Render（`application_url` 等は toml 参照） |
 | **API バージョン** | 2026-01（webhooks で指定。Admin API は CLI デフォルト） |
 
@@ -628,7 +628,7 @@
 | ネームスペース | キー | 用途 |
 |----------------|------|------|
 | `location_stock` | `config` | 在庫表示・ロケーション・並び順・エリア・近隣・店舗受け取り等の設定（JSON） |
-| `location_stock` | `analytics_YYYY_MM` | 月別の分析データ（日付別の表示回数・クリック数等）。Pro かつ分析有効時のみ書き込み。 |
+| `location_stock` | `analytics_YYYY_MM` | PR #125 より前の月別の分析データ（日付別の表示回数・クリック数等）。#125 のあとは書き込まず、分析画面が DB（`AnalyticsDaily`）の数と足して表示する。 |
 
 ### 14.5 スコープと用途
 
@@ -647,7 +647,7 @@
 2. **商品ページ**で Theme Block が App Proxy（`/apps/location-stock?variant_id=xxx`）を呼び出し。
 3. App Proxy がメタフィールド＋在庫＋配送プロファイル等を取得し、`config` と `stocks` を JSON で返す。
 4. **スニペット**が `config` と `stocks` を受け取り、表示・絞り込み・並び順・近隣店舗・店舗受け取りボタンを適用。
-5. **分析**（Pro）：ストアフロントから App Proxy に `action=analytics&event=...&date=...` で送信し、アプリがメタフィールド（月別キー）に集計を記録。管理画面で表示。
+5. **分析**（Pro）：ストアフロントから App Proxy に `action=analytics&event=...&date=...` で送信し、アプリの DB（`AnalyticsDaily`、PR #125）に日ごとの回数を足す。管理画面で表示（#125 より前のメタフィールドの数も足して表示）。
 
 ### 14.7 審査提出用ドキュメント
 
@@ -662,6 +662,6 @@
 - **アプリ名**: Location Stock  
 - **主な機能**: 商品ページに「ロケーション別在庫」「近隣店舗」「店舗受け取りボタン」を表示。管理画面で閾値・表示ルール・並び順・エリア・分析を設定可能。Lite / Pro プランあり。  
 - **スコープ理由**: 上記「14.5 スコープと用途」を参照。各スコープの用途を審査用に簡潔に記載したものが `APP_REVIEW_SUBMISSION.md` にある。  
-- **データの保存**: 設定はショップメタフィールド（`location_stock.config`）、分析は同ネームスペースの月別メタフィールド。個人情報は収集しない。  
+- **データの保存**: 設定はショップメタフィールド（`location_stock.config`）、分析の日ごとの回数はアプリの DB（`AnalyticsDaily`、PR #125。shop/redact で削除）。個人情報は収集しない。  
 - **App Proxy**: ストアフロントから在庫・設定の取得および分析イベント受信に使用。  
 - **Theme Extension**: ブロック「Location stock indicator」を商品ページに追加可能。
