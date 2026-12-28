@@ -123,6 +123,7 @@ export async function setMonthAnalytics(admin, shopId, key, data, compareDigest)
 
 /**
  * 1件のイベントをその日のデータに加算してメタフィールドを更新
+ * 【使っていない】記録は analyticsStore.server.js（Postgres）に移した。過去の試験のために残している。
  * @param {object} admin - GraphQL admin client
  * @param {string} shopId - shop GID (gid://shopify/Shop/...)
  * @param {string} dateStr - YYYY-MM-DD

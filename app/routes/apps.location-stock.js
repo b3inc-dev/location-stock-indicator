@@ -1084,7 +1084,12 @@ export async function action({ request }) {
     if (eventType === "order_pick_click" && body.locationId) {
       payload.locationId = body.locationId;
     }
-    await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
+    try {
+      await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
+    } catch (recordErr) {
+      // 数えられなくても店頭には中身を返さない（記録だけ残す）
+      console.error("[location-stock] analytics record error:", recordErr);
+    }
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -1105,7 +1110,8 @@ export async function action({ request }) {
     return new Response(
       JSON.stringify({
         ok: false,
-        error: err instanceof Error ? err.message : "Internal error",
+        // 店頭にサーバーの中のエラー文を返さない（中身は上のログだけ）
+        error: "Internal error",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
