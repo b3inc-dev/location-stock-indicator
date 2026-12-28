@@ -44,7 +44,7 @@ export const loader = async ({ request }) => {
   // 管理画面の言語（スタッフの言語）。URL の locale、無ければセッションのスタッフの言語。App Bridge は使わない（⑥）。
   const localeParam = localeSource({
     urlLocale: url.searchParams.get("locale"),
-    sessionLocale: session?.onlineAccessInfo?.associated_user?.locale ?? session?.locale,
+    sessionLocale: session?.onlineAccessInfo?.associated_user?.locale,
   });
 
   // eslint-disable-next-line no-undef
