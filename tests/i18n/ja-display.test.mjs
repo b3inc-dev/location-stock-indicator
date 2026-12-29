@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { createT, hasLocale, nextLocale, resolveLocale, DICTIONARIES } from "../../app/i18n/index.js";
+import { createT, hasLocale, localeSource, resolveLocale, DICTIONARIES } from "../../app/i18n/index.js";
 
 // 辞書に移した日本語の文は、移す前と同じでなければならない（移すたびにここへ足す）
 const JA_FIXED = {
@@ -61,12 +61,21 @@ test("言語の決め方（全アプリ共通 12/27）: 分からなければ ja
   assert.equal(hasLocale("en_US"), true);
 });
 
-test("一度分かった言語は画面を移っても保つ・URL に無いときだけ App Bridge の言語", () => {
-  assert.equal(nextLocale({ current: "en", knownFromUrl: true, appBridgeLocale: "ja" }), "en");
-  assert.equal(nextLocale({ current: "ja", knownFromUrl: true, appBridgeLocale: undefined }), "ja");
-  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: "en-US" }), "en");
-  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: undefined }), "ja");
-  assert.equal(nextLocale({ current: "ja", knownFromUrl: false, appBridgeLocale: "" }), "ja");
+test("言語のもとは URL の locale、無ければセッションのスタッフの言語だけ（⑥）", () => {
+  assert.equal(localeSource({ urlLocale: "en", sessionLocale: "ja" }), "en");
+  assert.equal(localeSource({ urlLocale: null, sessionLocale: "ja-JP" }), "ja-JP");
+  assert.equal(localeSource({ urlLocale: "", sessionLocale: undefined }), null);
+  assert.equal(resolveLocale(localeSource({ urlLocale: null, sessionLocale: null })), "ja");
+});
+
+test("App Bridge の言語（shopify.config.locale）で決めない・cookie に書かない（⑥）", () => {
+  for (const file of ["app/routes/app.jsx", "app/i18n/index.js", "app/i18n/I18nContext.jsx"]) {
+    const code = readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.equal(/config\??\.locale/.test(code), false, file);
+    assert.equal(/document\.cookie/.test(code), false, file);
+  }
+  const app = readFileSync("app/routes/app.jsx", "utf8");
+  assert.match(app, /const \[locale\] = useState/, "言語は最初に決めた値を保つ");
 });
 
 test("英訳が無いキーは日本語を出す（半分だけ英語にならない）・差し込みは {{name}}", () => {
