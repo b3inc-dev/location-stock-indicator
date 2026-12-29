@@ -2,7 +2,9 @@
  * 管理画面の言語の切り替え（ボタンは作らない。スタッフの管理画面の言語に合わせる）。
  *
  * - 言語: Shopify が埋め込みアプリを開くときに付ける `locale` パラメータ
- *   （https://shopify.dev/docs/apps/build/localize-your-app）。無いときは App Bridge の言語（shopify.config.locale）。
+ *   （https://shopify.dev/docs/apps/build/localize-your-app）。無いときはサーバーのセッションのスタッフの言語
+ *   （オンラインのトークンの associated_user.locale）。App Bridge の shopify.config.locale は使わない
+ *   （既定値が en-US なので、日本語のスタッフでも英語になることがある。全アプリ共通 ⑥）。
  * - 決め方（全アプリ共通 12/27）: 無い・空・読めない → ja ／ ja で始まる → ja ／ それ以外（en・fr など）→ en
  *   ／ 辞書に無いキー → 日本語 ／ 差し込みは {{name}}（Shopify の locales と同じ）／ 一度分かった言語は画面を移っても保つ
  * - 文: locales/ja.js と locales/en.js に「キー: 文」で置く。キーは "画面.名前" の形。
@@ -29,18 +31,19 @@ function languagePart(raw) {
   return /^[a-z]{2,3}$/.test(lang) ? lang : null;
 }
 
-/** 言語が分かったか（URL に locale が無ければ App Bridge の言語を見るため） */
+/** 言語が分かったか */
 export function hasLocale(raw) {
   return languagePart(raw) !== null;
 }
 
 /**
- * 画面の言語の次の値。一度 URL で分かった言語は変えない（画面を移っても保つ）。
- * URL に無かったときだけ App Bridge の言語を使う。
+ * 言語を決めるもとの値。使うのは ① 埋め込みの URL の locale ② セッションのスタッフの言語 だけ（全アプリ共通 ⑥）。
+ * どちらも無ければ null（resolveLocale で ja になる）。
  */
-export function nextLocale({ current, knownFromUrl, appBridgeLocale }) {
-  if (knownFromUrl) return current;
-  return hasLocale(appBridgeLocale) ? resolveLocale(appBridgeLocale) : current;
+export function localeSource({ urlLocale, sessionLocale }) {
+  if (hasLocale(urlLocale)) return urlLocale;
+  if (hasLocale(sessionLocale)) return sessionLocale;
+  return null;
 }
 
 /**
