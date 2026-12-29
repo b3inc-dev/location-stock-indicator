@@ -8,6 +8,7 @@
 
 | ファイル | 中身 | 貼る場所 |
 |---|---|---|
+| [competitors.md](competitors.md) | 競合（multi stock viewer・CocoZaiko）との違いと、掲載文に足す文の案 | ja.md の詳細・サブタイトルに使う |
 | [ja.md](ja.md) | 日本語のリスティング文（名前・サブタイトル・紹介文・詳細・良いところ・機能・料金） | Partner Dashboard → アプリ → Distribution → App Store listing（日本語） |
 | [en.md](en.md) | 英語のリスティング文 | 同じ（English） |
 | [screenshots.md](screenshots.md) | スクリーンショットの撮影リスト | 同じ（Screenshots） |
