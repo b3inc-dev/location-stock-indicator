@@ -38,7 +38,7 @@ export async function handleComplianceWebhook({ topic, shop, payload, db, isShop
 
   switch (normalized) {
     case COMPLIANCE_TOPICS.CUSTOMERS_DATA_REQUEST: {
-      // このアプリは顧客ごとのデータを DB に持たない（セッションと店の設定だけ）。渡すデータはない。
+      // このアプリは顧客ごとのデータを DB に持たない（セッション・店の設定・店ごとの分析の回数だけ）。渡すデータはない。
       log(`[compliance] customers/data_request for ${shop}`, payload?.data_request?.id ?? "");
       return { status: 200, handled: normalized };
     }
@@ -65,6 +65,9 @@ export async function handleComplianceWebhook({ topic, shop, payload, db, isShop
       }
       const result = await db.session.deleteMany({ where: { shop: shopDomain } });
       log(`[compliance] shop/redact for ${shopDomain}: sessions deleted`, result?.count ?? 0);
+      // 分析の日ごとの回数（AnalyticsDaily）も消す。
+      const analytics = await db.analyticsDaily.deleteMany({ where: { shop: shopDomain } });
+      log(`[compliance] shop/redact for ${shopDomain}: analytics rows deleted`, analytics?.count ?? 0);
       return { status: 200, handled: normalized };
     }
     default: {

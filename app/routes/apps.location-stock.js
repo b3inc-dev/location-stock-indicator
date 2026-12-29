@@ -2,7 +2,8 @@
 
 import { createInventoryRead } from "../utils/readStorefrontInventory.js";
 import shopify from "../shopify.server";
-import { recordAnalyticsEvent } from "../analytics.server";
+import prisma from "../db.server";
+import { recordAnalyticsEventDb } from "../analyticsStore.server";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import {
   isProFeaturesAllowed,
@@ -749,29 +750,17 @@ export async function loader({ request }) {
                 planErr
               );
             }
-            if (analyticsPlan?.features?.analytics) {
-              const shopIdAttempt = await graphqlWithAuthRetry(
-                admin,
-                session,
-                SHOP_ID_QUERY,
-                undefined,
-                { route: "loader_analytics" }
-              );
-              if (!shopIdAttempt.authFailed) {
-                const shopId = shopIdAttempt.result?.data?.shop?.id;
-                if (shopId) {
-                  const payload = {};
-                  if (eventType === "nearby_click") {
-                    const ids = url.searchParams.get("locationIds");
-                    payload.locationIds = ids ? ids.split(",").filter(Boolean) : [];
-                  }
-                  if (eventType === "order_pick_click") {
-                    const id = url.searchParams.get("locationId");
-                    if (id) payload.locationId = id;
-                  }
-                  await recordAnalyticsEvent(admin, shopId, dateStr, eventType, payload);
-                }
+            if (analyticsPlan?.features?.analytics && session?.shop) {
+              const payload = {};
+              if (eventType === "nearby_click") {
+                const ids = url.searchParams.get("locationIds");
+                payload.locationIds = ids ? ids.split(",").filter(Boolean) : [];
               }
+              if (eventType === "order_pick_click") {
+                const id = url.searchParams.get("locationId");
+                if (id) payload.locationId = id;
+              }
+              await recordAnalyticsEventDb(prisma, session.shop, dateStr, eventType, payload);
             }
           } catch (analyticsErr) {
             console.error("[location-stock] analytics record error:", analyticsErr);
@@ -1095,7 +1084,12 @@ export async function action({ request }) {
     if (eventType === "order_pick_click" && body.locationId) {
       payload.locationId = body.locationId;
     }
-    await recordAnalyticsEvent(admin, shopId, dateStr, eventType, payload);
+    try {
+      await recordAnalyticsEventDb(prisma, session?.shop, dateStr, eventType, payload);
+    } catch (recordErr) {
+      // 数えられなくても店頭には中身を返さない（記録だけ残す）
+      console.error("[location-stock] analytics record error:", recordErr);
+    }
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -1116,7 +1110,8 @@ export async function action({ request }) {
     return new Response(
       JSON.stringify({
         ok: false,
-        error: err instanceof Error ? err.message : "Internal error",
+        // 店頭にサーバーの中のエラー文を返さない（中身は上のログだけ）
+        error: "Internal error",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
