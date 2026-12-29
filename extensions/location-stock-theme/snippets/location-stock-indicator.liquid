@@ -675,10 +675,10 @@
     }
     {{ _sel }} .lsi-cart-m-close {
       position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 32px;
-      height: 32px;
+      top: 6px;
+      right: 6px;
+      width: 44px;
+      height: 44px;
       padding: 0;
       border: none;
       background: transparent;
@@ -698,6 +698,8 @@
     }
     {{ _sel }} .lsi-cart-m-msg {
       margin: 0 0 12px 0;
+      /* 右上の×（44px 角・右から 6〜50px）に長い文が重ならないように、枠の余白 24px の内側にさらに 28px 空ける */
+      padding-right: 28px;
       font-size: 16px;
       font-weight: 600;
       line-height: 1.5;
@@ -810,6 +812,7 @@
     }
   </script>
   <script src="{{ 'location-stock-indicator.js' | asset_url }}" defer></script>
-{% else %}
+{% elsif request.design_mode %}
+  {%- comment -%} 商品ページ以外に置いたときの案内は、テーマエディターの中だけで出す（お客様には出さない） {%- endcomment -%}
   <p>このセクションは商品ページでのみ表示されます。</p>
 {% endif %}
