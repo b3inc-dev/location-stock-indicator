@@ -364,6 +364,38 @@ describe("location stock storefront display", () => {
   });
 });
 
+describe("location stock storefront texts set in the admin", () => {
+  const nearbyStocks = [
+    {
+      locationId: "gid://shopify/Location/1",
+      locationName: "合成店舗A",
+      displayName: "合成店舗A",
+      quantity: 8,
+      fulfillsOnlineOrders: true,
+      latitude: 35.68,
+      longitude: 139.76,
+    },
+  ];
+  const withFuture = (future) => ({
+    status: 200,
+    body: { ok: true, variantId: "1001", stocks: nearbyStocks, config: { future: { nearbyFirstEnabled: true, ...future } } },
+  });
+
+  it("shows the default nearby intro text when the field is empty (same as before)", async () => {
+    const { body } = await renderIndicator(withFuture({ nearbyIntroMessage: "" }));
+    assert.equal(body.innerHTML.includes("位置情報をONに設定した後、ご利用いただけます。"), true);
+  });
+
+  it("shows the shop's nearby intro text and escapes HTML in it", async () => {
+    const { body } = await renderIndicator(
+      withFuture({ nearbyIntroMessage: " 現在地を許可すると、近くの店舗を出します <b>&</b> " })
+    );
+    assert.equal(body.innerHTML.includes("現在地を許可すると、近くの店舗を出します &lt;b&gt;&amp;&lt;/b&gt;"), true);
+    assert.equal(body.innerHTML.includes("<b>"), false);
+    assert.equal(body.innerHTML.includes("位置情報をONに設定した後"), false);
+  });
+});
+
 describe("location stock App Proxy path", () => {
   const OK = { status: 200, body: { ok: true, variantId: "1001", stocks: [], config: {} } };
 
