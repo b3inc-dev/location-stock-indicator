@@ -31,7 +31,7 @@
 | 1 | 無料体験の日数 | 今の `main` のコード（Billing API の作り）の値: Lite 7 日・Pro 14 日 | ja.md / en.md / partner-dashboard-steps.md |
 | 2 | サポートのメール・サポートページとプライバシーポリシーの URL | `{{SUPPORT_EMAIL}}`・`{{SUPPORT_URL}}`・`{{PRIVACY_URL}}` | privacy-policy.md / support-faq.md |
 | 3 | 会社名・住所の表記 | `{{COMPANY_NAME}}`・`{{COMPANY_ADDRESS}}` | privacy-policy.md |
-| 4 | 設定と分析のメタフィールドをアンインストールのあと残すか（今は残る） | privacy-policy.md 1.4 | privacy-policy.md |
+| 4 | 設定のメタフィールドをアンインストールのあと残すか（今は残る。分析の数は PR #125 でアプリの DB に移し、shop/redact で消す） | privacy-policy.md 1.4 | privacy-policy.md |
 | 5 | 英語のリスティングを出すか | 画面とテーマのブロックの設定名は日本語だけ（英語の画面は PR #18） | en.md |
 
 月額（Lite $20・Pro $20 ＋ 1 か所 $2）は T が決めた値（location-stock-indicator#49、2026-11-21）。
