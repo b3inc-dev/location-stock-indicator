@@ -11,6 +11,27 @@ const JA_FIXED = {
   "nav.settings": "在庫表示設定",
   "nav.analytics": "分析",
   "nav.plan": "料金プラン",
+  "home.heading": "ホーム",
+  "home.delivery.title": "配送とローカルデリバリーの表示",
+  "home.delivery.body1": "ロケーション一覧の「配送できる」「ローカルデリバリーできる」は、Shopify の配送プロファイルの設定から読み取ります。並び順の「配送できるロケーションを先に」なども同じ設定を使います。",
+  "home.delivery.body2": "設定 → 配送と配達 → 配送プロファイルで、ロケーションを足してゾーンを作ると出ます。ゾーン名に「Local delivery」「ローカル」「東京都」などが入ると、ローカルデリバリーとみなします。",
+  "home.delivery.open": "配送の設定を開く",
+  "home.plan.lite": "Lite（7日間トライアル中）",
+  "home.plan.none": "まだ選んでいません",
+  "home.step1.title": "1. ロケーション設定",
+  "home.step1.description": "商品ページに出すロケーションと、その名前・並び順を決めます。",
+  "home.step1.open": "ロケーション設定を開く",
+  "home.step2.title": "2. 在庫表示設定",
+  "home.step2.description": "在庫マーク（◯△✕）、在庫数の出し方、在庫の状態の言葉などを決めます。",
+  "home.step2.open": "在庫表示設定を開く",
+  "home.plan.kicker": "今の料金プラン",
+  "home.plan.choose": "料金プランを選ぶ",
+  "home.plan.liteUpsell": "Pro にすると、すべての機能を使えます。",
+  "home.plan.view": "料金プランを見る",
+  "home.plan.allFeatures": "すべての機能を使えます。",
+  "home.plan.devStoreFree": "開発ストアなので、料金はかかりません。",
+  "home.locations.kicker": "ロケーションの数",
+  "home.locations.unit": "か所",
 };
 
 test("日本語の表示は移す前と 1 文字も変わらない", () => {
@@ -77,4 +98,19 @@ test("画面で使っている t(\"…\") のキーはすべて ja.js にある"
   }
   assert.ok(used.size >= 4);
   for (const key of used) assert.ok(key in DICTIONARIES.ja, `${key} が ja.js に無い`);
+});
+
+// 辞書に移し終えた画面には、日本語の文字をじかに書かない（コメントは除く）
+const MOVED_SCREENS = ["app/routes/app._index.jsx"];
+
+test("移し終えた画面に日本語の文がじかに残っていない", () => {
+  for (const file of MOVED_SCREENS) {
+    const lines = readFileSync(file, "utf8").split("\n");
+    const left = lines.filter((line) => {
+      const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "").replace(/\{\/\*.*?\*\/\}/g, "");
+      if (/^\s*\*/.test(code)) return false;
+      return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(code);
+    });
+    assert.deepEqual(left, [], file);
+  }
 });
