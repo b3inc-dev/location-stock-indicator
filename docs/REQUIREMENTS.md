@@ -94,7 +94,7 @@
 | 項目 | 内容 |
 |------|------|
 | 設定場所 | **ロケーション設定**（店舗受取設定：ボタン表示・ラベル・リダイレクト、追加中/追加しました/Sold Out の文言、モーダルタイトル・本文） |
-| 保存 | `config.future.showOrderPickButton` / `orderPickButtonLabel` / `orderPickRedirectToCheckout` / `orderPickAddingLabel` / `orderPickAddedLabel` / `orderPickOutOfStockLabel` / `orderPickModalTitle` / `orderPickModalBody` |
+| 保存 | `config.future.showOrderPickButton` / `orderPickButtonLabel` / `orderPickRedirectToCheckout` / `orderPickAddingLabel` / `orderPickAddedLabel` / `orderPickOutOfStockLabel` / `orderPickModalTitle` / `orderPickModalBody` / `orderPickModalCartLabel` / `orderPickModalContinueLabel` |
 | App Proxy | `buildGlobalConfig` で `config.future` に上記を返す。各 stock に `storePickupEnabled` を付与（`Location.localPickupSettingsV2` から）。 |
 | サイト | スニペットで `storePickupEnabled === true` かつ在庫ありの行にのみボタン表示。在庫なしかつ受け取り可能な行は「Sold Out」表示（文言は管理画面で変更可）。ボタンクリックでカート追加 → リダイレクト ON なら `/checkout`、OFF ならモーダル表示＋`cart:refresh` / `location-stock:cart-added` 発火。ボタンデザイン・列幅・配置はテーマスキーマで設定。 |
 
@@ -374,6 +374,10 @@
 | `nearbyOtherCollapsible` | 近隣以外の店舗を折りたたみで表示する | 対応済み（「その他の店舗」で折りたたみ）。 |
 | `nearbyHeading` | 近隣店舗アコーディオンの見出し | 商品ページで表示する「近隣店舗」の見出し文言。未入力の場合は「近隣店舗」と表示。 |
 | `nearbyOtherHeading` | 近隣店舗の下の「その他」ロケーション一覧の見出し | 近隣店舗を表示にしたとき、その下に並ぶその他ロケーションの直前に表示する見出し。**入力があった場合のみ**見出しを表示し、未入力の場合は見出し行は表示せずロケーション一覧のみ。エリア未設定時に便利。 |
+| `nearbyIntroMessage` | 近隣店舗を開く前の文 | 未入力の場合は「位置情報をONに設定した後、ご利用いただけます。」。管理画面で変更可能。HTML は字として表示。 |
+| `nearbyLoadingMessage` | 現在地を読んでいる間の文 | 未入力の場合は「位置情報を取得中...」。管理画面で変更可能。 |
+| `nearbyUnavailableMessage` | 現在地を使えないときの文 | ブラウザが位置情報に対応していない・許可されない・時間切れのとき。未入力の場合は「位置情報を利用できません。条件に該当する店舗が見つかりませんでした。」。管理画面で変更可能。 |
+| `nearbyNotFoundMessage` | 近くに店舗が無いときの文 | 近隣検索の対象が 0 件のとき。未入力の場合は「条件に該当する店舗が見つかりませんでした。」。管理画面で変更可能。 |
 | `showOrderPickButton` | 「この店舗で受け取る」ボタンを表示する | 行ごとに店舗受け取り用ボタンを表示。**受け取り可能な店舗（`storePickupEnabled === true`）の行にのみ**ボタンが表示され、それ以外の行ではボタンは出さない。 |
 | `orderPickButtonLabel` | 上記ボタンのラベル文言 | ボタンに表示するテキスト。管理画面の店舗受取設定で変更可能。 |
 | `orderPickRedirectToCheckout` | ボタンタップ後にチェックアウトへリダイレクトする | true のとき、カートに追加したあと `/checkout` へリダイレクト。false のときはカートに追加のみ。 |
@@ -382,6 +386,8 @@
 | `orderPickOutOfStockLabel` | 在庫なし・受け取り可能店舗の表示文言 | デフォルト「Sold Out」。ボタン風のグレーアウト表示。管理画面で変更可能。 |
 | `orderPickModalTitle` | カート追加後モーダルのタイトル | `{count}` で追加点数を差し替え可能。管理画面で変更可能。 |
 | `orderPickModalBody` | カート追加後モーダルの本文 | 受取手順などの説明文。管理画面で変更可能。 |
+| `orderPickModalCartLabel` | カート追加後モーダルの「カートを見る」ボタンの文字 | 未入力の場合は「カートを見る」。管理画面で変更可能。HTML は字として表示。 |
+| `orderPickModalContinueLabel` | カート追加後モーダルの「買い物を続ける」ボタンの文字 | 未入力の場合は「買い物を続ける」。管理画面で変更可能。HTML は字として表示。 |
 | `showLocationLinks` | ロケーション名をリンク表示する（一括ON/OFF） | ON のとき、各 stock の `linkUrl` が空でないロケーションのみロケーション名をリンク表示。OFF のときはすべてテキスト（後方互換で `config.click.action` の open_map / open_url は利用可能）。 |
 
 - **ロケーション別リンクURL**: `config.locations[].linkUrl` を管理画面のロケーション一覧「リンクURL」列で設定。App Proxy の `applyConfigToStocks` で各 stock に `linkUrl` を付与。スニペットは `showLocationLinks` が true かつ `stock.linkUrl` が空でないときのみリンクを描画。
@@ -450,6 +456,8 @@
 
 ### 11.1 保存先をメタフィールドにした場合のリスクと対策
 
+> 2026-12: PR #125 で、分析の回数はアプリの Postgres（`AnalyticsDaily`）に移した。この節はメタフィールドに保存していたころの検討として残す（`docs/ANALYTICS_RMW_AND_I18N.md` 1.1）。
+
 保存先に**ショップのメタフィールド**（例: `location_stock.analytics_daily` など）を使う場合のリスクと、取りうる対策をまとめる。
 
 | リスク | 内容 | 対策の例 |
@@ -465,6 +473,8 @@
 ---
 
 ### 11.2 1日1レコード・数量のみの場合の容量と保持可能期間
+
+> 2026-12: PR #125 で、分析の回数はアプリの Postgres（`AnalyticsDaily`）に移した。この節はメタフィールドに保存していたころの検討として残す（`docs/ANALYTICS_RMW_AND_I18N.md` 1.1）。
 
 保存形式を「長期間＋商品ごとではなく、1日ごとに数量のみ」にした場合の目安。
 
@@ -507,6 +517,8 @@
 ---
 
 ### 11.3 メタフィールドを分割して保存する場合
+
+> 2026-12: PR #125 で、分析の回数はアプリの Postgres（`AnalyticsDaily`）に移した。この節はメタフィールドに保存していたころの検討として残す（`docs/ANALYTICS_RMW_AND_I18N.md` 1.1）。
 
 1本のメタフィールドではなく、**複数のメタフィールドに分けて保存する**方法なら、容量制限を気にせず長期間保持できる。
 
@@ -602,7 +614,7 @@
 | **アプリ名（公開用）** | Location Stock（`shopify.app.public.toml` の `name`） |
 | **フレームワーク** | React Router v7（Shopify App Remix 系）、Node.js |
 | **言語** | JavaScript（app）、Liquid（Theme App Extension） |
-| **セッション・DB** | Prisma + SQLite（セッションストア。分析データはメタフィールド） |
+| **セッション・DB** | Prisma + PostgreSQL（セッションストアと分析の日ごとの回数 `AnalyticsDaily`。PR #125 より前の分析はメタフィールド） |
 | **デプロイ** | Render（`application_url` 等は toml 参照） |
 | **API バージョン** | 2026-01（webhooks で指定。Admin API は CLI デフォルト） |
 
@@ -628,7 +640,7 @@
 | ネームスペース | キー | 用途 |
 |----------------|------|------|
 | `location_stock` | `config` | 在庫表示・ロケーション・並び順・エリア・近隣・店舗受け取り等の設定（JSON） |
-| `location_stock` | `analytics_YYYY_MM` | 月別の分析データ（日付別の表示回数・クリック数等）。Pro かつ分析有効時のみ書き込み。 |
+| `location_stock` | `analytics_YYYY_MM` | PR #125 より前の月別の分析データ（日付別の表示回数・クリック数等）。#125 のあとは書き込まず、分析画面が DB（`AnalyticsDaily`）の数と足して表示する。 |
 
 ### 14.5 スコープと用途
 
@@ -647,7 +659,7 @@
 2. **商品ページ**で Theme Block が App Proxy（`/apps/location-stock?variant_id=xxx`）を呼び出し。
 3. App Proxy がメタフィールド＋在庫＋配送プロファイル等を取得し、`config` と `stocks` を JSON で返す。
 4. **スニペット**が `config` と `stocks` を受け取り、表示・絞り込み・並び順・近隣店舗・店舗受け取りボタンを適用。
-5. **分析**（Pro）：ストアフロントから App Proxy に `action=analytics&event=...&date=...` で送信し、アプリがメタフィールド（月別キー）に集計を記録。管理画面で表示。
+5. **分析**（Pro）：ストアフロントから App Proxy に `action=analytics&event=...&date=...` で送信し、アプリの DB（`AnalyticsDaily`、PR #125）に日ごとの回数を足す。管理画面で表示（#125 より前のメタフィールドの数も足して表示）。
 
 ### 14.7 審査提出用ドキュメント
 
@@ -662,6 +674,6 @@
 - **アプリ名**: Location Stock  
 - **主な機能**: 商品ページに「ロケーション別在庫」「近隣店舗」「店舗受け取りボタン」を表示。管理画面で閾値・表示ルール・並び順・エリア・分析を設定可能。Lite / Pro プランあり。  
 - **スコープ理由**: 上記「14.5 スコープと用途」を参照。各スコープの用途を審査用に簡潔に記載したものが `APP_REVIEW_SUBMISSION.md` にある。  
-- **データの保存**: 設定はショップメタフィールド（`location_stock.config`）、分析は同ネームスペースの月別メタフィールド。個人情報は収集しない。  
+- **データの保存**: 設定はショップメタフィールド（`location_stock.config`）、分析の日ごとの回数はアプリの DB（`AnalyticsDaily`、PR #125。shop/redact で削除）。個人情報は収集しない。  
 - **App Proxy**: ストアフロントから在庫・設定の取得および分析イベント受信に使用。  
 - **Theme Extension**: ブロック「Location stock indicator」を商品ページに追加可能。

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getDailyFromDb } from "./analyticsStore.server.js";
 
 /**
  * 分析データのメタフィールド（月単位: location_stock.analytics_YYYY_MM）の読み書き
@@ -122,6 +123,7 @@ export async function setMonthAnalytics(admin, shopId, key, data, compareDigest)
 
 /**
  * 1件のイベントをその日のデータに加算してメタフィールドを更新
+ * 【使っていない】記録は analyticsStore.server.js（Postgres）に移した。過去の試験のために残している。
  * @param {object} admin - GraphQL admin client
  * @param {string} shopId - shop GID (gid://shopify/Shop/...)
  * @param {string} dateStr - YYYY-MM-DD
@@ -237,10 +239,26 @@ function getMonthKeysInRange(startDate, endDate) {
   return Array.from(keys);
 }
 
+function addMaps(a, b) {
+  const out = { ...a };
+  for (const [id, n] of Object.entries(b)) out[id] = (out[id] || 0) + n;
+  return out;
+}
+
+function addDays(a, b) {
+  return {
+    areaDisplayCount: a.areaDisplayCount + b.areaDisplayCount,
+    nearbyClickCount: a.nearbyClickCount + b.nearbyClickCount,
+    nearbyDisplayByLocation: addMaps(a.nearbyDisplayByLocation, b.nearbyDisplayByLocation),
+    orderPickClickCount: a.orderPickClickCount + b.orderPickClickCount,
+    orderPickByLocation: addMaps(a.orderPickByLocation, b.orderPickByLocation),
+  };
+}
+
 /**
  * 期間内の日別データを取得（分析画面用）
  */
-export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
+export async function getAnalyticsDailyData(admin, shopId, startDate, endDate, { db, shop } = {}) {
   const keys = getMonthKeysInRange(startDate, endDate);
   const byDate = {};
 
@@ -250,6 +268,21 @@ export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
       if (date >= startDate && date <= endDate) {
         byDate[date] = ensureDay(day);
       }
+    }
+  }
+
+  // DB の回数を足す。DB に切りかえたあとは metafield に書かないので、
+  // 切りかえの日も「切りかえ前（metafield）＋切りかえ後（DB）」でちょうどになる。
+  if (db && shop) {
+    let fromDb = {};
+    try {
+      fromDb = await getDailyFromDb(db, shop, startDate, endDate);
+    } catch (err) {
+      // DB が読めなくても metafield の分は出す
+      console.error("[analytics] DB read failed; showing metafield counts only:", err);
+    }
+    for (const [date, day] of Object.entries(fromDb)) {
+      byDate[date] = addDays(byDate[date] ?? ensureDay({}), day);
     }
   }
 
