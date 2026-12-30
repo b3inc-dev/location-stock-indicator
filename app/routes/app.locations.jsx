@@ -14,6 +14,8 @@ import {
   SuccessToast,
 } from "../components/admin-ui";
 import shopify from "../shopify.server";
+import { useI18n } from "../i18n/I18nContext";
+import { STOREFRONT_DEFAULT_TEXTS as DEFAULT_TEXTS } from "../utils/storefrontDefaultTexts";
 
 /**
  * ロケーション一覧 + shop メタフィールド(location_stock.config) を取得
@@ -97,13 +99,13 @@ export async function loader({ request }) {
       console.warn(
         "[location-stock]",
         { route: "app.locations", shop },
-        "配送フラグを取得できませんでした（read_shipping / read_markets 未付与、API 制限、または MDS 読取失敗の可能性）。"
+        "Could not load delivery flags (missing read_shipping / read_markets, API limit, or MDS read failure)."
       );
     } else if (loaded.source === "deliveryProfiles" && deliveryFlagsByLocationId.size === 0) {
       console.warn(
         "[location-stock]",
         { route: "app.locations", shop },
-        "deliveryProfiles 由来のフラグが 0 件です。設定 > 配送で配送プロファイルが作成されているか確認してください。"
+        "deliveryProfiles returned 0 flags. Check that delivery profiles exist in Settings > Shipping and delivery."
       );
     }
   } catch (e) {
@@ -194,14 +196,14 @@ export async function loader({ request }) {
     orderPickModalCartLabel: (config?.future?.orderPickModalCartLabel && String(config.future.orderPickModalCartLabel).trim()) || "",
     orderPickModalContinueLabel: (config?.future?.orderPickModalContinueLabel && String(config.future.orderPickModalContinueLabel).trim()) || "",
     showOrderPickButton: !!config?.future?.showOrderPickButton,
-    orderPickButtonLabel: config?.future?.orderPickButtonLabel ?? "この店舗で受け取る",
+    orderPickButtonLabel: config?.future?.orderPickButtonLabel ?? DEFAULT_TEXTS.orderPick.buttonLabel,
     orderPickAddingLabel: config?.future?.orderPickAddingLabel ?? "",
-    orderPickAddedLabel: config?.future?.orderPickAddedLabel ?? "追加しました",
+    orderPickAddedLabel: config?.future?.orderPickAddedLabel ?? DEFAULT_TEXTS.orderPick.addedLabel,
     orderPickOutOfStockLabel: config?.future?.orderPickOutOfStockLabel ?? "Sold Out",
-    orderPickModalTitle: config?.future?.orderPickModalTitle ?? "カートに追加しました（{count}点）",
-    orderPickModalBody: config?.future?.orderPickModalBody ?? "チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。",
+    orderPickModalTitle: config?.future?.orderPickModalTitle ?? DEFAULT_TEXTS.orderPick.modalTitle,
+    orderPickModalBody: config?.future?.orderPickModalBody ?? DEFAULT_TEXTS.orderPick.modalBody,
     orderPickRedirectToCheckout: !!config?.future?.orderPickRedirectToCheckout,
-    regionUnsetLabel: (config?.future?.regionUnsetLabel && String(config.future.regionUnsetLabel).trim()) || "その他",
+    regionUnsetLabel: (config?.future?.regionUnsetLabel && String(config.future.regionUnsetLabel).trim()) || DEFAULT_TEXTS.regionUnsetLabel,
     showLocationLinks: !!config?.future?.showLocationLinks,
   };
 
@@ -236,7 +238,7 @@ export async function action({ request }) {
   if (!shopId) {
     return {
       ok: false,
-      error: "お店の情報を読み取れませんでした。画面を開き直してから、もう一度保存してください。",
+      errorKey: "locations.error.loadShopOnSave",
     };
   }
 
@@ -328,14 +330,14 @@ export async function action({ request }) {
     orderPickModalCartLabel: (formData.get("future_order_pick_modal_cart_label") || "").toString().trim(),
     orderPickModalContinueLabel: (formData.get("future_order_pick_modal_continue_label") || "").toString().trim(),
     showOrderPickButton: formData.get("future_show_order_pick_button") === "on",
-    orderPickButtonLabel: (formData.get("future_order_pick_button_label") || "この店舗で受け取る").toString().trim(),
+    orderPickButtonLabel: (formData.get("future_order_pick_button_label") || DEFAULT_TEXTS.orderPick.buttonLabel).toString().trim(),
     orderPickAddingLabel: (formData.get("future_order_pick_adding_label") ?? "").toString().trim(),
-    orderPickAddedLabel: (formData.get("future_order_pick_added_label") || "追加しました").toString().trim(),
+    orderPickAddedLabel: (formData.get("future_order_pick_added_label") || DEFAULT_TEXTS.orderPick.addedLabel).toString().trim(),
     orderPickOutOfStockLabel: (formData.get("future_order_pick_out_of_stock_label") || "Sold Out").toString().trim(),
-    orderPickModalTitle: (formData.get("future_order_pick_modal_title") || "カートに追加しました（{count}点）").toString().trim(),
-    orderPickModalBody: (formData.get("future_order_pick_modal_body") || "チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。").toString().trim(),
+    orderPickModalTitle: (formData.get("future_order_pick_modal_title") || DEFAULT_TEXTS.orderPick.modalTitle).toString().trim(),
+    orderPickModalBody: (formData.get("future_order_pick_modal_body") || DEFAULT_TEXTS.orderPick.modalBody).toString().trim(),
     orderPickRedirectToCheckout: formData.get("future_order_pick_redirect_to_checkout") === "on",
-    regionUnsetLabel: (formData.get("future_region_unset_label") || "その他").toString().trim() || "その他",
+    regionUnsetLabel: (formData.get("future_region_unset_label") || DEFAULT_TEXTS.regionUnsetLabel).toString().trim() || DEFAULT_TEXTS.regionUnsetLabel,
     showLocationLinks: formData.get("future_show_location_links") === "on",
   };
 
@@ -379,10 +381,9 @@ export async function action({ request }) {
     return {
       ok: false,
       // Shopify が返した理由を添える（5章）。細かい中身はサーバーの記録にも残る
-      error: [
-        "Shopify に保存できませんでした。",
-        ...userErrors.map((e) => e?.message).filter(Boolean),
-      ].join(" "),
+      // 画面で「Shopify に保存できませんでした。」（辞書の文）の後ろに続ける
+      errorKey: "locations.error.shopify",
+      errorDetails: userErrors.map((e) => e?.message).filter(Boolean),
       userErrors,
     };
   }
@@ -406,14 +407,14 @@ const defaultFuture = {
   orderPickModalCartLabel: "",
   orderPickModalContinueLabel: "",
   showOrderPickButton: false,
-  orderPickButtonLabel: "この店舗で受け取る",
+  orderPickButtonLabel: DEFAULT_TEXTS.orderPick.buttonLabel,
   orderPickAddingLabel: "",
-  orderPickAddedLabel: "追加しました",
+  orderPickAddedLabel: DEFAULT_TEXTS.orderPick.addedLabel,
   orderPickOutOfStockLabel: "Sold Out",
-  orderPickModalTitle: "カートに追加しました（{count}点）",
-  orderPickModalBody: "チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。",
+  orderPickModalTitle: DEFAULT_TEXTS.orderPick.modalTitle,
+  orderPickModalBody: DEFAULT_TEXTS.orderPick.modalBody,
   orderPickRedirectToCheckout: false,
-  regionUnsetLabel: "その他",
+  regionUnsetLabel: DEFAULT_TEXTS.regionUnsetLabel,
   showLocationLinks: false,
 };
 
@@ -424,6 +425,7 @@ function ProBadge() {
 
 /** Lite のとき Pro 専用セクションをグレーアウト＋編集不可にするラッパー */
 function ProSectionWrapper({ isPro, children }) {
+  const { t } = useI18n();
   if (isPro) return children;
   return (
     <div style={{ position: "relative" }}>
@@ -451,7 +453,7 @@ function ProSectionWrapper({ isPro, children }) {
             fontWeight: 500,
           }}
         >
-          Pro プランでご利用いただけます
+          {t("locations.proOnly")}
         </span>
       </div>
       <div style={{ pointerEvents: "none", userSelect: "none" }}>{children}</div>
@@ -460,6 +462,7 @@ function ProSectionWrapper({ isPro, children }) {
 }
 
 export default function LocationsConfigPage() {
+  const { t } = useI18n();
   const loaderData = useLoaderData();
   const outletContext = useOutletContext();
   const shopPlan = outletContext?.shopPlan ?? null;
@@ -532,9 +535,14 @@ export default function LocationsConfigPage() {
 
   const saving = fetcher.state !== "idle";
   const saveOk = fetcher.data && fetcher.data.ok === true;
-  const saveErr = fetcher.data && fetcher.data.ok === false ? fetcher.data.error : null;
+  const saveErr =
+    fetcher.data && fetcher.data.ok === false
+      ? fetcher.data.errorKey
+        ? [t(fetcher.data.errorKey), ...(fetcher.data.errorDetails || [])].join(" ")
+        : fetcher.data.error
+      : null;
   // 保存できたら、保存のたびにトーストを出す（7章。同じ文でも fetcher.data が変わるたびに出す）
-  const savedMessage = fetcher.state === "idle" && saveOk ? "保存しました" : null;
+  const savedMessage = fetcher.state === "idle" && saveOk ? t("locations.toast.saved") : null;
 
   // 保存成功は「同じレスポンス」に対して1回だけ処理（毎回の再レンダーで繰り返さない）
   useEffect(() => {
@@ -596,12 +604,12 @@ export default function LocationsConfigPage() {
           orderPickModalCartLabel: "",
           orderPickModalContinueLabel: "",
           showOrderPickButton: false,
-          orderPickButtonLabel: "この店舗で受け取る",
+          orderPickButtonLabel: DEFAULT_TEXTS.orderPick.buttonLabel,
           orderPickAddingLabel: "",
-          orderPickAddedLabel: "追加しました",
+          orderPickAddedLabel: DEFAULT_TEXTS.orderPick.addedLabel,
           orderPickOutOfStockLabel: "Sold Out",
-          orderPickModalTitle: "カートに追加しました（{count}点）",
-          orderPickModalBody: "チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。",
+          orderPickModalTitle: DEFAULT_TEXTS.orderPick.modalTitle,
+          orderPickModalBody: DEFAULT_TEXTS.orderPick.modalBody,
           orderPickRedirectToCheckout: false,
         };
     const formData = new FormData();
@@ -624,14 +632,14 @@ export default function LocationsConfigPage() {
     formData.set("future_order_pick_modal_cart_label", formFuture.orderPickModalCartLabel || "");
     formData.set("future_order_pick_modal_continue_label", formFuture.orderPickModalContinueLabel || "");
     formData.set("future_show_order_pick_button", formFuture.showOrderPickButton ? "on" : "");
-    formData.set("future_order_pick_button_label", formFuture.orderPickButtonLabel || "この店舗で受け取る");
+    formData.set("future_order_pick_button_label", formFuture.orderPickButtonLabel || DEFAULT_TEXTS.orderPick.buttonLabel);
     formData.set("future_order_pick_adding_label", formFuture.orderPickAddingLabel ?? "");
-    formData.set("future_order_pick_added_label", formFuture.orderPickAddedLabel || "追加しました");
+    formData.set("future_order_pick_added_label", formFuture.orderPickAddedLabel || DEFAULT_TEXTS.orderPick.addedLabel);
     formData.set("future_order_pick_out_of_stock_label", formFuture.orderPickOutOfStockLabel || "Sold Out");
-    formData.set("future_order_pick_modal_title", formFuture.orderPickModalTitle ?? "カートに追加しました（{count}点）");
-    formData.set("future_order_pick_modal_body", formFuture.orderPickModalBody ?? "チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。");
+    formData.set("future_order_pick_modal_title", formFuture.orderPickModalTitle ?? DEFAULT_TEXTS.orderPick.modalTitle);
+    formData.set("future_order_pick_modal_body", formFuture.orderPickModalBody ?? DEFAULT_TEXTS.orderPick.modalBody);
     formData.set("future_order_pick_redirect_to_checkout", formFuture.orderPickRedirectToCheckout ? "on" : "");
-    formData.set("future_region_unset_label", formFuture.regionUnsetLabel || "その他");
+    formData.set("future_region_unset_label", formFuture.regionUnsetLabel || DEFAULT_TEXTS.regionUnsetLabel);
     formData.set("future_show_location_links", formFuture.showLocationLinks ? "on" : "");
     rows.forEach((r) => {
       formData.append("locationId", r.locationId);
@@ -649,7 +657,7 @@ export default function LocationsConfigPage() {
   const addRegionGroup = () => {
     setRegionGroups((prev) => {
       const maxOrder = prev.length === 0 ? 0 : Math.max(...prev.map((g) => g.sortOrder ?? 0));
-      return [...prev, { id: "rg-" + Date.now(), name: "新規グループ", sortOrder: maxOrder + 1 }];
+      return [...prev, { id: "rg-" + Date.now(), name: DEFAULT_TEXTS.newRegionName, sortOrder: maxOrder + 1 }];
     });
   };
   const updateRegionGroup = (id, name) => {
@@ -717,18 +725,18 @@ export default function LocationsConfigPage() {
   };
 
   // 画面の上のお知らせ枠は 1 つだけ（5章）。保存の失敗だけを出す
-  const notice = saveErr ? { heading: "保存できませんでした", body: saveErr } : null;
+  const notice = saveErr ? { heading: t("locations.error.heading"), body: saveErr } : null;
 
   // future（エリア・近隣・店舗受け取り・リンク）の欄の書き換え（state の形はこれまでと同じ）
   const setFutureText = (key) => (e) => setFuture((f) => ({ ...f, [key]: e.target.value }));
   const setFutureCheck = (key) => (e) => setFuture((f) => ({ ...f, [key]: e.target.checked }));
 
   return (
-    <s-page heading="ロケーション設定">
+    <s-page heading={t("locations.heading")}>
       {/* 保存は Shopify の保存の帯（7章）。変更があるときだけ上に「保存」「破棄」を出す。送る中身は handleSave のまま */}
       <AppSaveBar id="locations-save-bar" open={isDirty || saving}>
-        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>保存</button>
-        <button onClick={handleDiscard} disabled={saving}>破棄</button>
+        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>{t("locations.save")}</button>
+        <button onClick={handleDiscard} disabled={saving}>{t("locations.discard")}</button>
       </AppSaveBar>
       <SuccessToast message={savedMessage} trigger={fetcher.data} />
       <div className="Admin-body">
@@ -739,300 +747,300 @@ export default function LocationsConfigPage() {
         ) : null}
 
         <AdminBlock
-          title="表示するロケーション"
-          description="商品ページに出すロケーションの範囲と、名前の出し方を選びます。「アプリで選んだものだけ」は、下の一覧で「表示」にしたロケーションだけを出します。"
+          title={t("locations.visibility.title")}
+          description={t("locations.visibility.description")}
         >
           <label>
-            表示するロケーション
+            {t("locations.visibility.label")}
             <select value={locationsMode} onChange={(e) => setLocationsMode(e.target.value)}>
-              <option value="all">すべてのロケーション</option>
-              <option value="online_only">オンライン注文を出荷するロケーションだけ</option>
-              <option value="custom_from_app">アプリで選んだものだけ</option>
+              <option value="all">{t("locations.option.all")}</option>
+              <option value="online_only">{t("locations.option.online_only")}</option>
+              <option value="custom_from_app">{t("locations.option.custom_from_app")}</option>
             </select>
           </label>
           <label>
             <input type="checkbox" checked={!!usePublicName} onChange={(e) => setUsePublicName(e.target.checked)} />
-            公開名を使う
+            {t("locations.visibility.usePublicName")}
           </label>
-          <p className="Admin-note">オフのときは Shopify のロケーション名を出します。一覧の公開名は消えずに残ります。</p>
+          <p className="Admin-note">{t("locations.note.1")}</p>
         </AdminBlock>
 
         <AdminBlock
-          title="並び順"
-          description="商品ページの在庫の一覧の並べ方です。「一覧の順のまま」にすると、下の一覧で決めた順に並びます。"
+          title={t("locations.sort.title")}
+          description={t("locations.sort.description")}
         >
           <label>
-            並べ方
+            {t("locations.sort.label")}
             <select value={sortMode} onChange={(e) => setSortMode(e.target.value)}>
-              <option value="none">一覧の順のまま</option>
-              <option value="location_name_asc">ロケーション名の順（A→Z）</option>
-              <option value="quantity_desc">在庫数の多い順</option>
-              <option value="quantity_asc">在庫数の少ない順</option>
-              <option value="in_stock_first">在庫があるロケーションを先に</option>
-              <option value="store_pickup_first">店舗受け取りできるロケーションを先に</option>
-              <option value="shipping_first">配送できるロケーションを先に</option>
-              <option value="local_delivery_first">ローカルデリバリーできるロケーションを先に</option>
+              <option value="none">{t("locations.option.none")}</option>
+              <option value="location_name_asc">{t("locations.option.location_name_asc")}</option>
+              <option value="quantity_desc">{t("locations.option.quantity_desc")}</option>
+              <option value="quantity_asc">{t("locations.option.quantity_asc")}</option>
+              <option value="in_stock_first">{t("locations.option.in_stock_first")}</option>
+              <option value="store_pickup_first">{t("locations.option.store_pickup_first")}</option>
+              <option value="shipping_first">{t("locations.option.shipping_first")}</option>
+              <option value="local_delivery_first">{t("locations.option.local_delivery_first")}</option>
             </select>
           </label>
-          <p className="Admin-note">一覧の「上部固定」で選んだロケーションは、いつもいちばん上に出ます。</p>
+          <p className="Admin-note">{t("locations.note.2")}</p>
         </AdminBlock>
 
         {/* Pro だけの区分（公開版の Lite）は、今までどおり灰色の幕で止める（ルールに形が無いので変えない。docs/UI_INVENTORY.md 5 節） */}
         <ProSectionWrapper isPro={isPro}>
           <AdminBlock
-            title={<>エリア <ProBadge /></>}
-            description="エリアでまとめると、商品ページの在庫をここで作ったエリアごとに分けて出します。どのロケーションをどのエリアに入れるかは、下の一覧の「エリア」で選びます。"
+            title={<>{t("locations.region.title")} <ProBadge /></>}
+            description={t("locations.region.description")}
             action={
               <button type="button" className="Admin-secondary" onClick={addRegionGroup}>
                 <s-icon type="plus" />
-                エリアを追加
+                {t("locations.region.add")}
               </button>
             }
           >
             <label>
               <input type="checkbox" checked={!!future.groupByRegion} onChange={setFutureCheck("groupByRegion")} />
-              エリアでまとめる
+              {t("locations.region.enable")}
             </label>
             <label>
               <input type="checkbox" checked={!!future.regionAccordionEnabled} onChange={setFutureCheck("regionAccordionEnabled")} />
-              エリアごとに折りたたむ
+              {t("locations.region.collapse")}
             </label>
             <label>
-              エリアが無いロケーションの見出し
+              {t("locations.region.unsetHeading")}
               <input
                 type="text"
-                value={future.regionUnsetLabel || "その他"}
-                onChange={(e) => setFuture((f) => ({ ...f, regionUnsetLabel: e.target.value.trim() || "その他" }))}
-                placeholder="その他"
+                value={future.regionUnsetLabel || DEFAULT_TEXTS.regionUnsetLabel}
+                onChange={(e) => setFuture((f) => ({ ...f, regionUnsetLabel: e.target.value.trim() || DEFAULT_TEXTS.regionUnsetLabel }))}
+                placeholder={DEFAULT_TEXTS.regionUnsetLabel}
               />
             </label>
-            <p className="Admin-note">見出しの見た目は、テーマのカスタマイザーで変えます。</p>
+            <p className="Admin-note">{t("locations.note.3")}</p>
             {regionGroups.length > 0 ? (
               <EditTable
                 columns={[
-                  { label: "エリア名", width: "minmax(120px, 1fr)" },
-                  { label: "並び順", width: "auto" },
+                  { label: t("locations.region.name"), width: "minmax(120px, 1fr)" },
+                  { label: t("locations.col.sortOrder"), width: "auto" },
                   { label: "", width: "auto" },
                 ]}
               >
                 {regionGroups.map((g, index) => (
                   <EditRow key={g.id}>
-                    <EditCell label="エリア名" wide>
-                      <input type="text" aria-label="エリア名" value={g.name} onChange={(e) => updateRegionGroup(g.id, e.target.value)} />
+                    <EditCell label={t("locations.region.name")} wide>
+                      <input type="text" aria-label={t("locations.region.name")} value={g.name} onChange={(e) => updateRegionGroup(g.id, e.target.value)} />
                     </EditCell>
-                    <EditCell label="並び順">
+                    <EditCell label={t("locations.col.sortOrder")}>
                       <span className="Admin-row-actions">
                         <input
                           type="number"
                           min={1}
-                          aria-label="並び順"
+                          aria-label={t("locations.col.sortOrder")}
                           value={g.sortOrder ?? index + 1}
                           onChange={(e) => updateRegionGroupSortOrder(g.id, e.target.value)}
                           style={{ width: 64 }}
                         />
-                        <MoveIconButton label="上へ" direction="up" onClick={() => moveRegionGroupUp(index)} disabled={index === 0} />
-                        <MoveIconButton label="下へ" direction="down" onClick={() => moveRegionGroupDown(index)} disabled={index === regionGroups.length - 1} />
+                        <MoveIconButton label={t("locations.moveUp")} direction="up" onClick={() => moveRegionGroupUp(index)} disabled={index === 0} />
+                        <MoveIconButton label={t("locations.moveDown")} direction="down" onClick={() => moveRegionGroupDown(index)} disabled={index === regionGroups.length - 1} />
                       </span>
                     </EditCell>
                     <EditCell label="" end>
-                      <DeleteIconButton label={`「${g.name}」を削除`} onClick={() => removeRegionGroup(g.id)} />
+                      <DeleteIconButton label={t("locations.region.delete", { name: g.name })} onClick={() => removeRegionGroup(g.id)} />
                     </EditCell>
                   </EditRow>
                 ))}
               </EditTable>
             ) : (
-              <p className="Admin-note">エリアはまだありません。</p>
+              <p className="Admin-note">{t("locations.note.4")}</p>
             )}
           </AdminBlock>
         </ProSectionWrapper>
 
         <ProSectionWrapper isPro={isPro}>
           <AdminBlock
-            title={<>近隣店舗 <ProBadge /></>}
-            description="オンにすると、在庫の一覧のいちばん上に「近隣店舗」を出します。お客様が位置情報を許可すると、いちばん近い店舗を出します。"
+            title={<>{t("locations.nearby.title")} <ProBadge /></>}
+            description={t("locations.nearby.description")}
           >
             <label>
               <input type="checkbox" checked={!!future.nearbyFirstEnabled} onChange={setFutureCheck("nearbyFirstEnabled")} />
-              近隣店舗を出す
+              {t("locations.nearby.enable")}
             </label>
             <label>
-              近隣店舗の見出し
-              <input type="text" value={future.nearbyHeading ?? ""} onChange={setFutureText("nearbyHeading")} placeholder="近隣店舗" />
+              {t("locations.nearby.heading")}
+              <input type="text" value={future.nearbyHeading ?? ""} onChange={setFutureText("nearbyHeading")} placeholder={DEFAULT_TEXTS.nearby.heading} />
             </label>
-            <p className="Admin-note">空欄のときは「近隣店舗」と出します。</p>
+            <p className="Admin-note">{t("locations.note.5")}</p>
             <label>
-              ほかのロケーションの見出し
-              <input type="text" value={future.nearbyOtherHeading ?? ""} onChange={setFutureText("nearbyOtherHeading")} placeholder="例: 店舗一覧" />
+              {t("locations.nearby.otherHeading")}
+              <input type="text" value={future.nearbyOtherHeading ?? ""} onChange={setFutureText("nearbyOtherHeading")} placeholder={t("locations.nearby.otherHeadingPlaceholder")} />
             </label>
-            <p className="Admin-note">近隣店舗の下に並ぶ、ほかのロケーションの上に出す見出しです。空欄のときは見出しを出しません。本社・倉庫などは、下の一覧の「近隣から外す」をオンにします。</p>
+            <p className="Admin-note">{t("locations.note.6")}</p>
             <label>
-              開く前の文
-              <input type="text" value={future.nearbyIntroMessage ?? ""} onChange={setFutureText("nearbyIntroMessage")} placeholder="位置情報をONに設定した後、ご利用いただけます。" />
-            </label>
-            <label>
-              現在地を読んでいる間の文
-              <input type="text" value={future.nearbyLoadingMessage ?? ""} onChange={setFutureText("nearbyLoadingMessage")} placeholder="位置情報を取得中..." />
+              {t("locations.nearby.intro")}
+              <input type="text" value={future.nearbyIntroMessage ?? ""} onChange={setFutureText("nearbyIntroMessage")} placeholder={DEFAULT_TEXTS.nearby.introMessage} />
             </label>
             <label>
-              現在地を使えないときの文
-              <input type="text" value={future.nearbyUnavailableMessage ?? ""} onChange={setFutureText("nearbyUnavailableMessage")} placeholder="位置情報を利用できません。条件に該当する店舗が見つかりませんでした。" />
+              {t("locations.nearby.loading")}
+              <input type="text" value={future.nearbyLoadingMessage ?? ""} onChange={setFutureText("nearbyLoadingMessage")} placeholder={DEFAULT_TEXTS.nearby.loadingMessage} />
             </label>
             <label>
-              近くに店舗が無いときの文
-              <input type="text" value={future.nearbyNotFoundMessage ?? ""} onChange={setFutureText("nearbyNotFoundMessage")} placeholder="条件に該当する店舗が見つかりませんでした。" />
+              {t("locations.nearby.unavailable")}
+              <input type="text" value={future.nearbyUnavailableMessage ?? ""} onChange={setFutureText("nearbyUnavailableMessage")} placeholder={DEFAULT_TEXTS.nearby.unavailableMessage} />
             </label>
-            <p className="Admin-note">お客様が近隣店舗を開いたときに出す文です。空欄のときは、薄い字で出ている文を出します。</p>
+            <label>
+              {t("locations.nearby.notFound")}
+              <input type="text" value={future.nearbyNotFoundMessage ?? ""} onChange={setFutureText("nearbyNotFoundMessage")} placeholder={DEFAULT_TEXTS.nearby.notFoundMessage} />
+            </label>
+            <p className="Admin-note">{t("locations.note.7")}</p>
           </AdminBlock>
         </ProSectionWrapper>
 
         <ProSectionWrapper isPro={isPro}>
           <AdminBlock
-            title={<>店舗受け取りボタン <ProBadge /></>}
-            description="オンにすると、ロケーションごとに「この店舗で受け取る」ボタンを出します。押すとカートに入ります。ボタンの見た目は、テーマのカスタマイザーで変えます。"
+            title={<>{t("locations.orderPick.title")} <ProBadge /></>}
+            description={t("locations.orderPick.description")}
           >
             <label>
               <input type="checkbox" checked={!!future.showOrderPickButton} onChange={setFutureCheck("showOrderPickButton")} />
-              「この店舗で受け取る」ボタンを出す
+              {t("locations.orderPick.enable")}
             </label>
             <label>
-              ボタンの文字
-              <input type="text" value={future.orderPickButtonLabel} onChange={setFutureText("orderPickButtonLabel")} placeholder="この店舗で受け取る" />
+              {t("locations.orderPick.buttonLabel")}
+              <input type="text" value={future.orderPickButtonLabel} onChange={setFutureText("orderPickButtonLabel")} placeholder={DEFAULT_TEXTS.orderPick.buttonLabel} />
             </label>
             <label>
-              カートに入れている間の文字
-              <input type="text" value={future.orderPickAddingLabel} onChange={setFutureText("orderPickAddingLabel")} placeholder="空欄のときは読み込み中のマークだけ" />
+              {t("locations.orderPick.addingLabel")}
+              <input type="text" value={future.orderPickAddingLabel} onChange={setFutureText("orderPickAddingLabel")} placeholder={t("locations.orderPick.addingPlaceholder")} />
             </label>
             <label>
-              カートに入ったあとの文字
-              <input type="text" value={future.orderPickAddedLabel} onChange={setFutureText("orderPickAddedLabel")} placeholder="追加しました" />
+              {t("locations.orderPick.addedLabel")}
+              <input type="text" value={future.orderPickAddedLabel} onChange={setFutureText("orderPickAddedLabel")} placeholder={DEFAULT_TEXTS.orderPick.addedLabel} />
             </label>
             <label>
-              在庫がないときの文字（ボタンの代わりに出す）
+              {t("locations.orderPick.outOfStockLabel")}
               <input type="text" value={future.orderPickOutOfStockLabel} onChange={setFutureText("orderPickOutOfStockLabel")} placeholder="Sold Out" />
             </label>
             <label>
-              カートに入ったあとの窓の見出し
-              <input type="text" value={future.orderPickModalTitle} onChange={setFutureText("orderPickModalTitle")} placeholder="カートに追加しました（{count}点）" />
+              {t("locations.orderPick.modalTitle")}
+              <input type="text" value={future.orderPickModalTitle} onChange={setFutureText("orderPickModalTitle")} placeholder={DEFAULT_TEXTS.orderPick.modalTitle} />
             </label>
-            <p className="Admin-note">「{"{count}"}」は点数に置き換わります（例: カートに追加しました（3点））。</p>
+            <p className="Admin-note">{t("locations.note.count", { count: "{count}" })}</p>
             <label>
-              カートに入ったあとの窓の文
+              {t("locations.orderPick.modalBody")}
               <textarea
                 rows={3}
                 value={future.orderPickModalBody}
                 onChange={setFutureText("orderPickModalBody")}
-                placeholder="チェックアウトページでお届け先を「受取」を選択して受取ご希望の店舗をご選択ください。"
+                placeholder={DEFAULT_TEXTS.orderPick.modalBody}
               />
             </label>
             <label>
-              窓の「カートを見る」ボタンの文字
-              <input type="text" value={future.orderPickModalCartLabel ?? ""} onChange={setFutureText("orderPickModalCartLabel")} placeholder="カートを見る" />
+              {t("locations.orderPick.modalCart")}
+              <input type="text" value={future.orderPickModalCartLabel ?? ""} onChange={setFutureText("orderPickModalCartLabel")} placeholder={DEFAULT_TEXTS.orderPick.modalCartLabel} />
             </label>
             <label>
-              窓の「買い物を続ける」ボタンの文字
-              <input type="text" value={future.orderPickModalContinueLabel ?? ""} onChange={setFutureText("orderPickModalContinueLabel")} placeholder="買い物を続ける" />
+              {t("locations.orderPick.modalContinue")}
+              <input type="text" value={future.orderPickModalContinueLabel ?? ""} onChange={setFutureText("orderPickModalContinueLabel")} placeholder={DEFAULT_TEXTS.orderPick.modalContinueLabel} />
             </label>
-            <p className="Admin-note">空欄のときは、薄い字で出ている文字を出します。</p>
+            <p className="Admin-note">{t("locations.note.8")}</p>
             <label>
               <input type="checkbox" checked={!!future.orderPickRedirectToCheckout} onChange={setFutureCheck("orderPickRedirectToCheckout")} />
-              カートに入れたら、そのままチェックアウトへ進む
+              {t("locations.orderPick.redirect")}
             </label>
           </AdminBlock>
         </ProSectionWrapper>
 
         <AdminBlock
-          title="ロケーション名のリンク"
-          description="オンにすると、在庫の一覧のロケーション名をリンクにします。リンク先は、下の一覧の「リンク先」に入れたロケーションだけです。"
+          title={t("locations.link.title")}
+          description={t("locations.link.description")}
         >
           <label>
             <input type="checkbox" checked={!!future.showLocationLinks} onChange={setFutureCheck("showLocationLinks")} />
-            ロケーション名をリンクにする
+            {t("locations.link.enable")}
           </label>
-          <p className="Admin-note">「リンク先」が空のロケーションは、リンクになりません。</p>
+          <p className="Admin-note">{t("locations.note.9")}</p>
         </AdminBlock>
 
         <AdminBlock
           wide
-          title="ロケーション一覧"
-          description="「表示」にしたロケーションを商品ページに出します。公開名が空のときは Shopify のロケーション名を出します。"
+          title={t("locations.list.title")}
+          description={t("locations.list.description")}
         >
           {/* PC は表、スマホは 1 件 1 枚のカード（8章）。入りきらない PC の表だけ横にスクロールする */}
           <div className="History-scroll" ref={tableScrollRef} onWheel={handleTableScrollWheel}>
             <table className="History-table">
               <thead>
                 <tr>
-                  <th>ロケーション名</th>
-                  <th>公開名</th>
-                  <th>エリア</th>
-                  <th>並び順</th>
+                  <th>{t("locations.col.name")}</th>
+                  <th>{t("locations.col.publicName")}</th>
+                  <th>{t("locations.col.region")}</th>
+                  <th>{t("locations.col.sortOrder")}</th>
                   <th>
-                    上部固定
+                    {t("locations.col.pinned")}
                     {pinnedLocationId ? (
                       <>
                         {" "}
                         <button type="button" className="Admin-tertiary" onClick={() => setPinnedLocationId(null)}>
-                          外す
+                          {t("locations.col.unpin")}
                         </button>
                       </>
                     ) : null}
                   </th>
-                  <th>表示</th>
-                  <th title="本社・倉庫など、近隣店舗に出したくないロケーションでオンにします">近隣から外す</th>
-                  <th title="「ロケーション名をリンクにする」がオンのとき、ここに入れた URL がリンク先になります">リンク先</th>
+                  <th>{t("locations.col.visible")}</th>
+                  <th title={t("locations.col.excludeNearbyHint")}>{t("locations.col.excludeNearby")}</th>
+                  <th title={t("locations.col.linkHint")}>{t("locations.col.link")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row, index) => (
                   <tr key={row.locationId}>
-                    <td data-label="ロケーション名" className="History-text">
+                    <td data-label={t("locations.col.name")} className="History-text">
                       <div>
                         <div>{row.shopifyName}</div>
                         {(row.hasShipping || row.hasLocalDelivery || row.storePickupEnabled) && (
                           <div className="Admin-note">
                             {[
-                              row.hasShipping && "配送できる",
-                              row.hasLocalDelivery && "ローカルデリバリーできる",
-                              row.storePickupEnabled && "店舗受け取りできる",
-                            ].filter(Boolean).join("・")}
+                              row.hasShipping && t("locations.capability.shipping"),
+                              row.hasLocalDelivery && t("locations.capability.localDelivery"),
+                              row.storePickupEnabled && t("locations.capability.storePickup"),
+                            ].filter(Boolean).join(t("locations.capability.separator"))}
                           </div>
                         )}
                       </div>
                     </td>
-                    <td data-label="公開名" className="History-text">
+                    <td data-label={t("locations.col.publicName")} className="History-text">
                       <input
-                        aria-label={`${row.shopifyName}の公開名`}
+                        aria-label={t("locations.aria.publicName", { name: row.shopifyName })}
                         value={row.publicName}
                         onChange={(e) => updateRow(row.locationId, { publicName: e.target.value })}
                       />
                     </td>
-                    <td data-label="エリア" className="History-text">
+                    <td data-label={t("locations.col.region")} className="History-text">
                       {!isPro ? (
-                        <span className="Admin-note" title="Pro プランで変えられます">
+                        <span className="Admin-note" title={t("locations.proChangeHint")}>
                           {row.regionGroupId
                             ? (regionGroups.find((g) => g.id === row.regionGroupId)?.name ?? "—")
                             : "—"}
                         </span>
                       ) : row.locationId === pinnedLocationId ? (
-                        <span className="Admin-note">上部固定のロケーションは、エリアを選べません</span>
+                        <span className="Admin-note">{t("locations.region.pinnedNote")}</span>
                       ) : (
                         <select
-                          aria-label={`${row.shopifyName}のエリア`}
+                          aria-label={t("locations.aria.region", { name: row.shopifyName })}
                           value={row.regionGroupId || ""}
                           onChange={(e) => updateRowRegionGroup(row.locationId, e.target.value)}
                         >
-                          <option value="">なし</option>
+                          <option value="">{t("locations.region.none")}</option>
                           {regionGroups.map((g) => (
                             <option key={g.id} value={g.id}>{g.name}</option>
                           ))}
                         </select>
                       )}
                     </td>
-                    <td data-label="並び順" className="History-keep">
+                    <td data-label={t("locations.col.sortOrder")} className="History-keep">
                       <span className="Admin-row-actions">
                         <input
                           type="number"
                           min={1}
-                          aria-label={`${row.shopifyName}の並び順`}
+                          aria-label={t("locations.aria.sortOrder", { name: row.shopifyName })}
                           value={row.sortOrder}
                           onChange={(e) => {
                             const v = parseInt(e.target.value, 10);
@@ -1047,49 +1055,49 @@ export default function LocationsConfigPage() {
                           }}
                           style={{ width: 64, marginTop: 0 }}
                         />
-                        <MoveIconButton label="上へ" direction="up" onClick={() => moveRowUp(row.locationId)} disabled={index === 0} />
-                        <MoveIconButton label="下へ" direction="down" onClick={() => moveRowDown(row.locationId)} disabled={index === rows.length - 1} />
+                        <MoveIconButton label={t("locations.moveUp")} direction="up" onClick={() => moveRowUp(row.locationId)} disabled={index === 0} />
+                        <MoveIconButton label={t("locations.moveDown")} direction="down" onClick={() => moveRowDown(row.locationId)} disabled={index === rows.length - 1} />
                       </span>
                     </td>
-                    <td data-label="上部固定" className="History-keep">
+                    <td data-label={t("locations.col.pinned")} className="History-keep">
                       <input
                         type="radio"
                         name="pinnedLocationId"
-                        aria-label={`${row.shopifyName}を上部固定にする`}
+                        aria-label={t("locations.aria.pin", { name: row.shopifyName })}
                         value={row.locationId}
                         checked={pinnedLocationId === row.locationId}
                         onChange={() => setPinnedLocationId(row.locationId)}
                       />
                     </td>
-                    <td data-label="表示" className="History-keep">
+                    <td data-label={t("locations.col.visible")} className="History-keep">
                       <input
                         type="checkbox"
-                        aria-label={`${row.shopifyName}を表示する`}
+                        aria-label={t("locations.aria.visible", { name: row.shopifyName })}
                         checked={row.enabled}
                         onChange={(e) => updateRow(row.locationId, { enabled: e.target.checked })}
                       />
                     </td>
-                    <td data-label="近隣から外す" className="History-keep">
+                    <td data-label={t("locations.col.excludeNearby")} className="History-keep">
                       {!isPro ? (
-                        <span className="Admin-note" title="Pro プランで変えられます">
-                          {row.excludeFromNearby ? "オン" : "—"}
+                        <span className="Admin-note" title={t("locations.proChangeHint")}>
+                          {row.excludeFromNearby ? t("locations.on") : "—"}
                         </span>
                       ) : (
                         <input
                           type="checkbox"
-                          aria-label={`${row.shopifyName}を近隣店舗から外す`}
+                          aria-label={t("locations.aria.excludeNearby", { name: row.shopifyName })}
                           checked={!!row.excludeFromNearby}
                           onChange={(e) => updateRow(row.locationId, { excludeFromNearby: e.target.checked })}
                         />
                       )}
                     </td>
-                    <td data-label="リンク先" className="History-text">
+                    <td data-label={t("locations.col.link")} className="History-text">
                       <input
                         type="text"
-                        aria-label={`${row.shopifyName}のリンク先`}
+                        aria-label={t("locations.aria.link", { name: row.shopifyName })}
                         value={row.linkUrl ?? ""}
                         onChange={(e) => updateRow(row.locationId, { linkUrl: e.target.value })}
-                        placeholder="例: /pages/store-a または https://..."
+                        placeholder={t("locations.link.placeholder")}
                       />
                     </td>
                   </tr>
