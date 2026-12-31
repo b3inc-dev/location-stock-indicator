@@ -97,3 +97,26 @@ test("店頭はお客様の言語を App Proxy に渡す（無いときは送ら
   const js = readFileSync("extensions/location-stock-theme/assets/location-stock-indicator.js", "utf8");
   assert.match(js, /if \(typeof boot\.locale === "string" && boot\.locale\) url \+= "&locale=" \+ encodeURIComponent\(boot\.locale\);/);
 });
+
+test("在庫を読む前・読めなかったときの文はテーマの言語ファイルから。日本語は今と同じ文", () => {
+  const read = (p) => JSON.parse(readFileSync(p, "utf8"));
+  const jaLoc = read("extensions/location-stock-theme/locales/ja.json").location_stock;
+  const enLoc = read("extensions/location-stock-theme/locales/en.default.json").location_stock;
+  assert.equal(jaLoc.loading_message, ja["messages.loading"]);
+  assert.equal(jaLoc.error_message, ja["messages.error"]);
+  assert.deepEqual(Object.keys(enLoc).sort(), Object.keys(jaLoc).sort());
+  const liquid = readFileSync("extensions/location-stock-theme/snippets/location-stock-indicator.liquid", "utf8");
+  assert.match(liquid, /"loadingMessage": \{\{ 'location_stock\.loading_message' \| t \| json \}\}/);
+  assert.match(liquid, /"errorMessage": \{\{ 'location_stock\.error_message' \| t \| json \}\}/);
+  assert.match(liquid, /lsi-message--loading">\s*\{\{ 'location_stock\.loading_message' \| t \}\}/);
+  const js = readFileSync("extensions/location-stock-theme/assets/location-stock-indicator.js", "utf8");
+  assert.ok(js.includes(`errorMessage: ${JSON.stringify(ja["messages.error"])}`));
+});
+
+test("見出しが日本語の既定のままなら言語ファイルの見出し（日本語は同じ文）、変えた見出しはそのまま", () => {
+  const jaLoc = JSON.parse(readFileSync("extensions/location-stock-theme/locales/ja.json", "utf8")).location_stock;
+  const block = readFileSync("extensions/location-stock-theme/blocks/location-stock-indicator.liquid", "utf8");
+  assert.ok(block.includes(`"default": ${JSON.stringify(jaLoc.heading)}`));
+  const liquid = readFileSync("extensions/location-stock-theme/snippets/location-stock-indicator.liquid", "utf8");
+  assert.ok(liquid.includes(`{% if s.heading_text == '${jaLoc.heading}' %}{{ 'location_stock.heading' | t }}{% else %}{{ s.heading_text }}{% endif %}`));
+});

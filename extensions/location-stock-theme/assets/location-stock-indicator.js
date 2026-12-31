@@ -287,6 +287,13 @@
         orderPickBtnBackground: boot.orderPickBtnBackground,
         orderPickBtnColor: boot.orderPickBtnColor
       };
+      // 在庫を読む前と読めなかったときの文は、テーマの言語ファイル（お客様の言語）から（無いときは上の日本語）
+      if (boot.texts && typeof boot.texts === "object") {
+        ["loadingMessage", "errorMessage"].forEach(function (k) {
+          var v = boot.texts[k];
+          if (typeof v === "string" && v.trim() && v.indexOf("Translation missing") !== 0) settings[k] = v;
+        });
+      }
 
       function updateLegendElements() {
         var legends = root.querySelectorAll(".lsi-legend");
