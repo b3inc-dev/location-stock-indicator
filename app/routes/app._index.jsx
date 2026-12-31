@@ -4,6 +4,7 @@ import { useLoaderData, useOutletContext } from "react-router";
 import { PrimaryLink, SecondaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { useI18n } from "../i18n/I18nContext";
+import { themeEditorAddBlockUrl } from "../utils/themeEditorLink";
 
 /**
  * Home 画面用 loader
@@ -15,6 +16,8 @@ export async function loader({ request }) {
 
   return {
     shop: session.shop, // 例: "location-stock-indicator.myshopify.com"
+    // テーマエディタで商品ページにブロックを足すリンク用（公開してよい client_id。秘密ではない）
+    apiKey: process.env.SHOPIFY_API_KEY || "",
   };
 }
 
@@ -58,7 +61,8 @@ function DeliveryProfileCard({ shop }) {
  * /app の Home 画面（UI ルールの形2: 左に手順、右に要約。スマホでは要約が上）
  */
 export default function AppIndex() {
-  const { shop } = useLoaderData();
+  const { shop, apiKey } = useLoaderData();
+  const addBlockUrl = themeEditorAddBlockUrl(shop, apiKey);
   const { t } = useI18n();
   const outletContext = useOutletContext();
   const shopPlan = outletContext?.shopPlan ?? null;
@@ -98,6 +102,17 @@ export default function AppIndex() {
               description={t("home.step2.description")}
               action={<SecondaryLink to="/app/settings">{t("home.step2.open")}</SecondaryLink>}
             />
+            {addBlockUrl && (
+              <StepCard
+                title={t("home.step3.title")}
+                description={t("home.step3.description")}
+                action={
+                  <a href={addBlockUrl} target="_top" className="Admin-secondary">
+                    {t("home.step3.open")}
+                  </a>
+                }
+              />
+            )}
           </div>
           <div className="Admin-home-side">
             <section className="Admin-home-card">
