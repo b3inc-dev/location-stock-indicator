@@ -1229,6 +1229,8 @@
         var controller = typeof AbortController === "function" ? new AbortController() : null;
         activeController = controller;
         var url = proxyPath + "?variant_id=" + encodeURIComponent(variantId);
+        // お客様の言語（既定の文をその言語にするため。無いときは送らない＝サーバーは日本語）
+        if (typeof boot.locale === "string" && boot.locale) url += "&locale=" + encodeURIComponent(boot.locale);
         (controller ? fetch(url, { signal: controller.signal }) : fetch(url))
           .then(function (res) {
             if (!res.ok) throw new Error("HTTP " + res.status);
