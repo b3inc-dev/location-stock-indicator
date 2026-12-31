@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { localizeStorefrontDefaults, STOREFRONT_DEFAULT_FIELDS, STOREFRONT_DICTIONARIES } from "../../app/i18n/storefront/index.js";
+import { localizeStorefrontDefaults, STOREFRONT_DEFAULT_FIELDS, STOREFRONT_EMPTY_DEFAULT_FIELDS, STOREFRONT_DICTIONARIES } from "../../app/i18n/storefront/index.js";
 
 const ja = STOREFRONT_DICTIONARIES.ja;
 // 英訳は ③ で入れるので、試験では仮の英語の辞書を使う
@@ -22,6 +22,13 @@ function jaConfig() {
       orderPickModalBody: ja["orderPick.modalBody"],
       regionUnsetLabel: ja.regionUnsetLabel,
       showOrderPickButton: true,
+      nearbyHeading: "",
+      nearbyIntroMessage: "",
+      nearbyLoadingMessage: "",
+      nearbyUnavailableMessage: "",
+      nearbyNotFoundMessage: "",
+      orderPickModalCartLabel: "",
+      orderPickModalContinueLabel: "",
     },
     symbols: { inStock: "◯" },
   };
@@ -64,7 +71,24 @@ test("英訳が無いキーは日本語のまま（③ の前は英語のお客�
 
 test("辞書の日本語は、サーバーの既定の文（buildGlobalConfig）と同じ", () => {
   const src = readFileSync("app/routes/apps.location-stock.js", "utf8");
-  for (const text of Object.values(ja)) assert.ok(src.includes(JSON.stringify(text)), text);
+  for (const [, , dictKey] of STOREFRONT_DEFAULT_FIELDS) assert.ok(src.includes(JSON.stringify(ja[dictKey])), dictKey);
+});
+
+test("空のときの辞書の日本語は、店頭の JS の予備の文と同じ", () => {
+  const js = readFileSync("extensions/location-stock-theme/assets/location-stock-indicator.js", "utf8");
+  for (const [, , dictKey] of STOREFRONT_EMPTY_DEFAULT_FIELDS) assert.ok(js.includes(JSON.stringify(ja[dictKey])), dictKey);
+});
+
+test("空の文は、ja 以外のお客様にはその言語の既定の文を入れる（日本語のお客様は空のまま＝店頭が今の文を出す）", () => {
+  const out = localizeStorefrontDefaults(jaConfig(), "en", dicts);
+  for (const [section, key, dictKey] of STOREFRONT_EMPTY_DEFAULT_FIELDS) {
+    assert.equal(out[section][key], `EN:${dictKey}`, key);
+  }
+  const jaOut = localizeStorefrontDefaults(jaConfig(), "ja", dicts);
+  for (const [section, key] of STOREFRONT_EMPTY_DEFAULT_FIELDS) assert.equal(jaOut[section][key], "", key);
+  const edited = jaConfig();
+  edited.future.nearbyHeading = "お近くの店舗";
+  assert.equal(localizeStorefrontDefaults(edited, "en", dicts).future.nearbyHeading, "お近くの店舗");
 });
 
 test("店頭はお客様の言語を App Proxy に渡す（無いときは送らない）", () => {

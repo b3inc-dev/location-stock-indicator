@@ -26,6 +26,18 @@ export const STOREFRONT_DEFAULT_FIELDS = [
   ["future", "regionUnsetLabel", "regionUnsetLabel"],
 ];
 
+// 空のまま店頭（JS）に渡し、店頭が日本語の既定の文を出すところ。
+// ja 以外のお客様には、空のときだけサーバーでその言語の既定の文を入れる（お店が入れた文はそのまま）。
+export const STOREFRONT_EMPTY_DEFAULT_FIELDS = [
+  ["future", "nearbyHeading", "nearby.heading"],
+  ["future", "nearbyIntroMessage", "nearby.introMessage"],
+  ["future", "nearbyLoadingMessage", "nearby.loadingMessage"],
+  ["future", "nearbyUnavailableMessage", "nearby.unavailableMessage"],
+  ["future", "nearbyNotFoundMessage", "nearby.notFoundMessage"],
+  ["future", "orderPickModalCartLabel", "orderPick.modalCartLabel"],
+  ["future", "orderPickModalContinueLabel", "orderPick.modalContinueLabel"],
+];
+
 /**
  * buildGlobalConfig が作った config の既定の文を、お客様の言語のものに置き換えた新しい config を返す。
  * 日本語のお客様（と言語が分からないとき）は、渡した config をそのまま返す。
@@ -42,6 +54,13 @@ export function localizeStorefrontDefaults(config, rawLocale, dicts = STOREFRONT
     const localized = target[dictKey];
     if (typeof current !== "string" || typeof localized !== "string") continue;
     if (current !== jaDefault) continue; // お店が変えた文はそのまま
+    next[section] = { ...next[section], [key]: localized };
+  }
+  for (const [section, key, dictKey] of STOREFRONT_EMPTY_DEFAULT_FIELDS) {
+    const current = config[section]?.[key];
+    const localized = target[dictKey];
+    if (typeof localized !== "string" || localized === "") continue;
+    if (current !== "" && current !== base[dictKey]) continue; // 空か日本語の既定と同じときだけ
     next[section] = { ...next[section], [key]: localized };
   }
   return next;
