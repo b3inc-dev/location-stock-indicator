@@ -1,10 +1,6 @@
 {
-  "ratings": {
-    "stars": {
-      "label": "Ratings"
-    },
-    "home": {
-      "recommendationText": "Recommended Product!"
-    }
+  "location_stock": {
+    "loading_message": "Loading stock...",
+    "error_message": "Couldn't load stock information. Please try again later."
   }
 }
