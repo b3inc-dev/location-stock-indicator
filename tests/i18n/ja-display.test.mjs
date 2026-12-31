@@ -214,6 +214,49 @@ const JA_FIXED = {
   "analytics.col.nearbyClicks": "近隣店舗のクリック",
   "analytics.col.orderPickClicks": "店舗受け取りボタンのクリック",
   "analytics.total": "合計",
+  "plan.heading": "料金プラン",
+  "plan.inhouse.title": "全機能をご利用いただけます",
+  "plan.required.title": "料金プランの選択が必要です",
+  "plan.dev.title": "開発ストアのため課金は発生しません",
+  "plan.inhouse.body": "このアプリでは料金プランの選択はありません。",
+  "plan.required.body": "プラン未選択の間は、商品ページのロケーション別在庫は表示されません。Lite または Pro を選択してください。",
+  "plan.mismatch.title": "ロケーション数がプランと一致していません",
+  "plan.mismatch.change": "Shopify でプランを変更する",
+  "plan.mismatch.reload": "プラン変更後、このページを再読み込みしてください。",
+  "plan.dev.body": "全機能をご利用いただけます。本番ストアでは下記の料金が適用されます。",
+  "plan.features.all": "全てのプランで利用可能な機能",
+  "plan.features.pro": "Pro プランで利用可能な機能",
+  "plan.upgrade": "アップグレードして全機能を使う →",
+  "plan.card.current": "このプランを利用中",
+  "plan.card.choose": "このプランを選択する",
+  "plan.mismatch.before": "現在のプランは",
+  "plan.mismatch.max": "{{count}}ロケーション",
+  "plan.mismatch.middle": "までです。ストアのロケーション数は",
+  "plan.mismatch.after": "のため、プラン変更が必要です。変更が反映されるまで設定などの機能はご利用いただけません。",
+  "plan.list.title": "料金プラン",
+  "plan.list.locationsCount": "ロケーション数: {{count}}",
+  "plan.lite.price": "$20/月",
+  "plan.lite.detail": "10ロケーションまで。定額です。",
+  "plan.lite.trial": "7日間無料",
+  "plan.lite.summary": "基本の在庫表示・並び順・閾値・公開名・リンクなど。エリア・近隣店舗・店舗受け取り・分析は Pro でご利用いただけます。",
+  "plan.pro.price": "$20/月〜",
+  "plan.pro.detail": "$20 ＋ 1ロケーションあたり $2/月（ロケーション数に制限なし）",
+  "plan.pro.trial": "14日間無料",
+  "plan.pro.summary": "エリア設定・近隣店舗表示・店舗受け取りボタン・分析（管理画面）を含む全機能。",
+  "plan.feature.stock.title": "在庫表示",
+  "plan.feature.stock.description": "閾値（在庫なし/残りわずか/在庫あり）・在庫マーク・ラベル・メッセージの設定。",
+  "plan.feature.sort.title": "並び順・上部固定",
+  "plan.feature.sort.description": "ロケーションの並び順と、1件の上部固定ロケーションを設定。",
+  "plan.feature.visibility.title": "ロケーション表示",
+  "plan.feature.visibility.description": "表示ON/OFF・公開名・リンクURL の設定。",
+  "plan.feature.region.title": "エリア設定",
+  "plan.feature.region.description": "ロケーションをエリアでグルーピング・折りたたみ・未設定の見出し。",
+  "plan.feature.nearby.title": "近隣店舗表示",
+  "plan.feature.nearby.description": "近隣店舗を優先表示・その他ロケーションの見出し。",
+  "plan.feature.orderPick.title": "店舗受け取り",
+  "plan.feature.orderPick.description": "「この店舗で受け取る」ボタン・ラベル・リダイレクト・モーダル。",
+  "plan.feature.analytics.title": "分析（管理画面）",
+  "plan.feature.analytics.description": "エリア表示回数・近隣クリック・店舗受け取りクリックなどの分析。",
 };
 
 test("日本語の表示は移す前と 1 文字も変わらない", () => {
@@ -292,7 +335,7 @@ test("画面で使っている t(\"…\") のキーはすべて ja.js にある"
 });
 
 // 辞書に移し終えた画面には、日本語の文字をじかに書かない（コメントは除く）
-const MOVED_SCREENS = ["app/routes/app._index.jsx", "app/routes/app.settings.jsx", "app/routes/app.locations.jsx", "app/routes/app.analytics.jsx"];
+const MOVED_SCREENS = ["app/routes/app._index.jsx", "app/routes/app.settings.jsx", "app/routes/app.locations.jsx", "app/routes/app.analytics.jsx", "app/routes/app.plan.jsx"];
 
 test("移し終えた画面に日本語の文がじかに残っていない", () => {
   for (const file of MOVED_SCREENS) {
