@@ -112,3 +112,11 @@ test("在庫を読む前・読めなかったときの文はテーマの言語�
   const js = readFileSync("extensions/location-stock-theme/assets/location-stock-indicator.js", "utf8");
   assert.ok(js.includes(`errorMessage: ${JSON.stringify(ja["messages.error"])}`));
 });
+
+test("見出しが日本語の既定のままなら言語ファイルの見出し（日本語は同じ文）、変えた見出しはそのまま", () => {
+  const jaLoc = JSON.parse(readFileSync("extensions/location-stock-theme/locales/ja.json", "utf8")).location_stock;
+  const block = readFileSync("extensions/location-stock-theme/blocks/location-stock-indicator.liquid", "utf8");
+  assert.ok(block.includes(`"default": ${JSON.stringify(jaLoc.heading)}`));
+  const liquid = readFileSync("extensions/location-stock-theme/snippets/location-stock-indicator.liquid", "utf8");
+  assert.ok(liquid.includes(`{% if s.heading_text == '${jaLoc.heading}' %}{{ 'location_stock.heading' | t }}{% else %}{{ s.heading_text }}{% endif %}`));
+});

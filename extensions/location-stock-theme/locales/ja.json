@@ -1,5 +1,6 @@
 {
   "location_stock": {
+    "heading": "各店舗の在庫状況",
     "loading_message": "在庫を読み込み中...",
     "error_message": "在庫情報の取得に失敗しました。時間をおいて再度お試しください。"
   }

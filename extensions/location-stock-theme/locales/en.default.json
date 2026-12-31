@@ -1,5 +1,6 @@
 {
   "location_stock": {
+    "heading": "Stock by store",
     "loading_message": "Loading stock...",
     "error_message": "Couldn't load stock information. Please try again later."
   }

@@ -137,7 +137,8 @@
     <div class="lsi-inner">
       {% if s.heading_text != blank %}
         <{{ heading_tag }} class="lsi-heading">
-          {{ s.heading_text }}
+          {%- comment -%} 日本語の既定の見出しのままなら、お客様の言語の見出しにする（変えた見出しはそのまま） {%- endcomment -%}
+          {% if s.heading_text == '各店舗の在庫状況' %}{{ 'location_stock.heading' | t }}{% else %}{{ s.heading_text }}{% endif %}
         </{{ heading_tag }}>
       {% endif %}
 
