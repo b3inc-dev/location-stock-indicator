@@ -184,6 +184,36 @@ const JA_FIXED = {
   "locations.nearby.otherHeadingPlaceholder": "例: 店舗一覧",
   "locations.orderPick.addingPlaceholder": "空欄のときは読み込み中のマークだけ",
   "locations.link.placeholder": "例: /pages/store-a または https://...",
+  "analytics.heading": "分析",
+  "analytics.locked.title": "分析は Pro プランで使えます",
+  "analytics.locked.body": "エリアの表示や、近隣店舗・店舗受け取りボタンのクリックの数を見られます。Pro プランにすると使えます。",
+  "analytics.locked.viewPlan": "料金プランを見る",
+  "analytics.csv.date": "日付",
+  "analytics.csv.areaDisplays": "エリア表示回数",
+  "analytics.csv.nearbyClicks": "近隣店舗クリック数",
+  "analytics.csv.orderPickClicks": "店舗受け取りボタンクリック数",
+  "analytics.csv.total": "合計",
+  "analytics.locationViews": "{{name}} 表示",
+  "analytics.locationClicks": "{{name}} クリック",
+  "analytics.csv.fileName": "分析_{{start}}_{{end}}.csv",
+  "analytics.filter.title": "絞り込み",
+  "analytics.filter.note": "期間とロケーションで絞り込みます。「近隣店舗のクリック」「店舗受け取りボタンのクリック」は、選んだロケーションの合計です。",
+  "analytics.filter.period": "期間",
+  "analytics.filter.start": "開始日",
+  "analytics.filter.end": "終了日",
+  "analytics.filter.rangeSeparator": "〜",
+  "analytics.filter.locationsLabel": "ロケーション（いくつでも選べます）",
+  "analytics.filter.locations": "ロケーション",
+  "analytics.filter.all": "すべて",
+  "analytics.daily.title": "日ごとの数",
+  "analytics.daily.description": "{{count}} か所のロケーションの数です。",
+  "analytics.daily.export": "CSV を書き出す",
+  "analytics.daily.empty": "この期間の数はありません。",
+  "analytics.col.date": "日付",
+  "analytics.col.areaDisplays": "エリアの表示",
+  "analytics.col.nearbyClicks": "近隣店舗のクリック",
+  "analytics.col.orderPickClicks": "店舗受け取りボタンのクリック",
+  "analytics.total": "合計",
 };
 
 test("日本語の表示は移す前と 1 文字も変わらない", () => {
@@ -262,7 +292,7 @@ test("画面で使っている t(\"…\") のキーはすべて ja.js にある"
 });
 
 // 辞書に移し終えた画面には、日本語の文字をじかに書かない（コメントは除く）
-const MOVED_SCREENS = ["app/routes/app._index.jsx", "app/routes/app.settings.jsx", "app/routes/app.locations.jsx"];
+const MOVED_SCREENS = ["app/routes/app._index.jsx", "app/routes/app.settings.jsx", "app/routes/app.locations.jsx", "app/routes/app.analytics.jsx"];
 
 test("移し終えた画面に日本語の文がじかに残っていない", () => {
   for (const file of MOVED_SCREENS) {

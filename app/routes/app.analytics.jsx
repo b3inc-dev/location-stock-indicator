@@ -6,6 +6,7 @@ import { AdminBlock, PickList, PrimaryLink } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { getAnalyticsDailyData } from "../analytics.server";
 import prisma from "../db.server";
+import { useI18n } from "../i18n/I18nContext";
 
 /**
  * 分析ページ用: shop と locations を1クエリで取得（app.locations と同じ形式で構文エラーを防ぐ）。
@@ -101,6 +102,7 @@ function csvEscape(str) {
 }
 
 export default function AppAnalytics() {
+  const { t } = useI18n();
   const { locations, dailyData: initialDailyData } = useLoaderData();
   const outletContext = useOutletContext();
   const shopPlan = outletContext?.shopPlan ?? null;
@@ -108,15 +110,15 @@ export default function AppAnalytics() {
 
   if (!isPro && shopPlan?.distribution === "public") {
     return (
-      <s-page heading="分析">
+      <s-page heading={t("analytics.heading")}>
         <div className="Admin-body">
           <div className="Admin-card" style={{ maxWidth: "560px" }}>
-            <div className="Admin-title">分析は Pro プランで使えます</div>
+            <div className="Admin-title">{t("analytics.locked.title")}</div>
             <p className="Admin-note" style={{ margin: "0 0 16px" }}>
-              エリアの表示や、近隣店舗・店舗受け取りボタンのクリックの数を見られます。Pro プランにすると使えます。
+              {t("analytics.locked.body")}
             </p>
             {/* 文字だけのリンクにせず、共通のボタンにする（UI ルール v1.1 4章） */}
-            <PrimaryLink to="/app/plan">料金プランを見る</PrimaryLink>
+            <PrimaryLink to="/app/plan">{t("analytics.locked.viewPlan")}</PrimaryLink>
           </div>
         </div>
       </s-page>
@@ -168,12 +170,12 @@ export default function AppAnalytics() {
 
   const handleDownloadCSV = useCallback(() => {
     const headers = [
-      "日付",
-      "エリア表示回数",
-      "近隣店舗クリック数",
-      ...filteredLocations.map((loc) => `${loc.name} 表示`),
-      "店舗受け取りボタンクリック数",
-      ...filteredLocations.map((loc) => `${loc.name} クリック`),
+      t("analytics.csv.date"),
+      t("analytics.csv.areaDisplays"),
+      t("analytics.csv.nearbyClicks"),
+      ...filteredLocations.map((loc) => t("analytics.locationViews", { name: loc.name })),
+      t("analytics.csv.orderPickClicks"),
+      ...filteredLocations.map((loc) => t("analytics.locationClicks", { name: loc.name })),
     ];
     const rows = [];
 
@@ -183,7 +185,7 @@ export default function AppAnalytics() {
       filteredLocations.reduce((s, loc) => s + (row.orderPickByLocation?.[loc.id] ?? 0), 0);
 
     rows.push([
-      "合計",
+      t("analytics.csv.total"),
       totals.areaDisplayCount,
       nearbyClickTotal,
       ...filteredLocations.map((loc) => totals.nearbyDisplayByLocation[loc.id] ?? 0),
@@ -208,7 +210,7 @@ export default function AppAnalytics() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `分析_${startDate}_${endDate}.csv`;
+    link.download = t("analytics.csv.fileName", { start: startDate, end: endDate });
     link.click();
     URL.revokeObjectURL(url);
   }, [
@@ -219,44 +221,45 @@ export default function AppAnalytics() {
     orderPickClickTotal,
     startDate,
     endDate,
+    t,
   ]);
 
   const cell = { padding: "10px 12px" };
 
   return (
-    <s-page heading="分析">
+    <s-page heading={t("analytics.heading")}>
       <div className="Admin-body">
         {/* 形3（カード1列、見出しと説明はカードの中）。上に絞り込み、下に表（2章） */}
         {/* 見た目は AdminBlock wide と同じカード。PickList の行が Admin-form の label の余白で高くならないよう、Admin-form の外に置く */}
         <section className="Admin-card" style={{ marginBottom: 16 }}>
           <div className="Admin-card-head">
-            <div className="Admin-title">絞り込み</div>
-            <div className="Admin-note">期間とロケーションで絞り込みます。「近隣店舗のクリック」「店舗受け取りボタンのクリック」は、選んだロケーションの合計です。</div>
+            <div className="Admin-title">{t("analytics.filter.title")}</div>
+            <div className="Admin-note">{t("analytics.filter.note")}</div>
           </div>
-          <div className="Admin-field-label" style={{ marginBottom: 8 }}>期間</div>
+          <div className="Admin-field-label" style={{ marginBottom: 8 }}>{t("analytics.filter.period")}</div>
           {/* 期間の欄は同じ幅にする（9章）。日付欄は共通の CSS で枠からはみ出さない（13章） */}
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 8, marginBottom: 16, maxWidth: 420 }}>
             <input
               type="date"
               className="Admin-input"
-              aria-label="開始日"
+              aria-label={t("analytics.filter.start")}
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
             />
-            <span className="Admin-note">〜</span>
+            <span className="Admin-note">{t("analytics.filter.rangeSeparator")}</span>
             <input
               type="date"
               className="Admin-input"
-              aria-label="終了日"
+              aria-label={t("analytics.filter.end")}
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
             />
           </div>
-          <div className="Admin-field-label" style={{ marginBottom: 8 }}>ロケーション（いくつでも選べます）</div>
+          <div className="Admin-field-label" style={{ marginBottom: 8 }}>{t("analytics.filter.locationsLabel")}</div>
           {/* 検索付きの選択リスト（6章）。空＝すべて、は今までと同じ */}
           <PickList
-            label="ロケーション"
-            allLabel="すべて"
+            label={t("analytics.filter.locations")}
+            allLabel={t("analytics.filter.all")}
             items={locations.map((loc) => ({ id: loc.id, name: loc.name }))}
             value={[...selectedLocationIds]}
             onChange={(ids) => setSelectedLocationIds(new Set(ids))}
@@ -265,20 +268,20 @@ export default function AppAnalytics() {
 
         <AdminBlock
           wide
-          title="日ごとの数"
-          description={`${filteredLocations.length} か所のロケーションの数です。`}
+          title={t("analytics.daily.title")}
+          description={t("analytics.daily.description", { count: filteredLocations.length })}
           action={
             // 書き出しは白いボタン（4章）
             <button type="button" className="Admin-secondary" onClick={handleDownloadCSV}>
               <s-icon type="export" />
-              CSV を書き出す
+              {t("analytics.daily.export")}
             </button>
           }
         >
           {dailyData.length === 0 ? (
             // 絞り込みの結果が空のときは文字だけ（5章）。開発の予定の文言はストアに出さない（10章）
             <p className="Admin-note" style={{ padding: "24px 8px", textAlign: "center", margin: 0 }}>
-              この期間の数はありません。
+              {t("analytics.daily.empty")}
             </p>
           ) : (
             <div className="History-scroll">
@@ -286,37 +289,37 @@ export default function AppAnalytics() {
               <table className="History-table">
                 <thead>
                   <tr>
-                    <th>日付</th>
-                    <th className="History-num">エリアの表示</th>
-                    <th className="History-num">近隣店舗のクリック</th>
+                    <th>{t("analytics.col.date")}</th>
+                    <th className="History-num">{t("analytics.col.areaDisplays")}</th>
+                    <th className="History-num">{t("analytics.col.nearbyClicks")}</th>
                     {filteredLocations.map((loc) => (
-                      <th key={loc.id} className="History-num">{loc.name} 表示</th>
+                      <th key={loc.id} className="History-num">{t("analytics.locationViews", { name: loc.name })}</th>
                     ))}
-                    <th className="History-num">店舗受け取りボタンのクリック</th>
+                    <th className="History-num">{t("analytics.col.orderPickClicks")}</th>
                     {filteredLocations.map((loc) => (
-                      <th key={loc.id} className="History-num">{loc.name} クリック</th>
+                      <th key={loc.id} className="History-num">{t("analytics.locationClicks", { name: loc.name })}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   <tr style={{ background: "#fafbfb", fontWeight: 600 }}>
-                    <td data-label="日付" className="History-keep" style={cell}>合計</td>
-                    <td data-label="エリアの表示" className="History-num" style={cell}>
+                    <td data-label={t("analytics.col.date")} className="History-keep" style={cell}>{t("analytics.total")}</td>
+                    <td data-label={t("analytics.col.areaDisplays")} className="History-num" style={cell}>
                       {totals.areaDisplayCount}
                     </td>
-                    <td data-label="近隣店舗のクリック" className="History-num" style={cell}>
+                    <td data-label={t("analytics.col.nearbyClicks")} className="History-num" style={cell}>
                       {nearbyClickTotal}
                     </td>
                     {filteredLocations.map((loc) => (
-                      <td key={loc.id} data-label={`${loc.name} 表示`} className="History-num" style={cell}>
+                      <td key={loc.id} data-label={t("analytics.locationViews", { name: loc.name })} className="History-num" style={cell}>
                         {totals.nearbyDisplayByLocation[loc.id] ?? 0}
                       </td>
                     ))}
-                    <td data-label="店舗受け取りボタンのクリック" className="History-num" style={cell}>
+                    <td data-label={t("analytics.col.orderPickClicks")} className="History-num" style={cell}>
                       {orderPickClickTotal}
                     </td>
                     {filteredLocations.map((loc) => (
-                      <td key={loc.id} data-label={`${loc.name} クリック`} className="History-num" style={cell}>
+                      <td key={loc.id} data-label={t("analytics.locationClicks", { name: loc.name })} className="History-num" style={cell}>
                         {totals.orderPickByLocation[loc.id] ?? 0}
                       </td>
                     ))}
@@ -332,23 +335,23 @@ export default function AppAnalytics() {
                     );
                     return (
                       <tr key={row.date}>
-                        <td data-label="日付" className="History-keep" style={cell}>
+                        <td data-label={t("analytics.col.date")} className="History-keep" style={cell}>
                           {formatDisplayDate(row.date)}
                         </td>
-                        <td data-label="エリアの表示" className="History-num" style={cell}>
+                        <td data-label={t("analytics.col.areaDisplays")} className="History-num" style={cell}>
                           {row.areaDisplayCount ?? 0}
                         </td>
-                        <td data-label="近隣店舗のクリック" className="History-num" style={cell}>{rowNearby}</td>
+                        <td data-label={t("analytics.col.nearbyClicks")} className="History-num" style={cell}>{rowNearby}</td>
                         {filteredLocations.map((loc) => (
-                          <td key={loc.id} data-label={`${loc.name} 表示`} className="History-num" style={cell}>
+                          <td key={loc.id} data-label={t("analytics.locationViews", { name: loc.name })} className="History-num" style={cell}>
                             {row.nearbyDisplayByLocation?.[loc.id] ?? 0}
                           </td>
                         ))}
-                        <td data-label="店舗受け取りボタンのクリック" className="History-num" style={cell}>
+                        <td data-label={t("analytics.col.orderPickClicks")} className="History-num" style={cell}>
                           {rowOrderPick}
                         </td>
                         {filteredLocations.map((loc) => (
-                          <td key={loc.id} data-label={`${loc.name} クリック`} className="History-num" style={cell}>
+                          <td key={loc.id} data-label={t("analytics.locationClicks", { name: loc.name })} className="History-num" style={cell}>
                             {row.orderPickByLocation?.[loc.id] ?? 0}
                           </td>
                         ))}
