@@ -4,6 +4,7 @@ import { createInventoryRead } from "../utils/readStorefrontInventory.js";
 import shopify from "../shopify.server";
 import prisma from "../db.server";
 import { recordAnalyticsEventDb } from "../analyticsStore.server";
+import { localizeStorefrontDefaults } from "../i18n/storefront/index.js";
 import { getShopPlan } from "../utils/shopPlan.server.js";
 import {
   isProFeaturesAllowed,
@@ -864,7 +865,7 @@ export async function loader({ request }) {
         variantId,
         variantTitle: variant?.title ?? null,
         stocks: [],
-        config: buildGlobalConfig(null),
+        config: localizeStorefrontDefaults(buildGlobalConfig(null), url.searchParams.get("locale")),
       });
     }
 
@@ -996,7 +997,8 @@ export async function loader({ request }) {
     const stocks = applyConfigToStocks(baseStocks, rawConfig || {});
 
     // グローバル設定（config）を構築
-    let globalConfig = buildGlobalConfig(rawConfig || {});
+    // 既定の文はお客様の言語に（日本語のお客様と言語が分からないときは今のまま）
+    let globalConfig = localizeStorefrontDefaults(buildGlobalConfig(rawConfig || {}), url.searchParams.get("locale"));
 
     // 課金ゲート: 公開・未契約は在庫非表示。Pro 専用は Lite/未契約で強制 OFF。
     // プラン取得失敗時は fail-closed（無料開放・Pro バイパスをしない）。
