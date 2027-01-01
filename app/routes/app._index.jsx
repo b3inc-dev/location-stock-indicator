@@ -71,12 +71,17 @@ export default function AppIndex() {
   // 主ボタン（黒）は 1 画面に 1 つ（4章）。プランを選ぶ前はプランの選択、選んだあとはロケーション設定
   const needsPlan = !isInhouse && !plan;
 
-  const planLabel =
-    plan === "pro"
-      ? "Pro"
-      : plan === "lite"
-        ? t("home.plan.lite")
-        : t("home.plan.none");
+  // 契約の状態を Shopify から読めなかったとき（#48）
+  const planCheckFailed = !isInhouse && shopPlan?.planCheckFailed === true;
+  const planLabel = isInhouse
+    ? "Pro"
+    : planCheckFailed
+      ? t("home.plan.checkFailed")
+      : plan === "pro"
+        ? "Pro"
+        : plan === "lite"
+          ? "Lite"
+          : t("home.plan.none");
 
   return (
     <s-page heading={t("home.heading")}>
@@ -103,7 +108,9 @@ export default function AppIndex() {
             <section className="Admin-home-card">
               <div className="Admin-kicker">{t("home.plan.kicker")}</div>
               <div className="Admin-figure" style={{ marginBottom: 8 }}>{planLabel}</div>
-              {!isInhouse && !plan && <PrimaryLink to="/app/plan">{t("home.plan.choose")}</PrimaryLink>}
+              {!isInhouse && !plan && (
+                <PrimaryLink to="/app/plan">{planCheckFailed ? t("home.plan.checkOnPlan") : t("home.plan.choose")}</PrimaryLink>
+              )}
               {!isInhouse && plan === "lite" && (
                 <>
                   <p className="Admin-note" style={{ margin: "0 0 8px" }}>{t("home.plan.liteUpsell")}</p>
@@ -112,7 +119,7 @@ export default function AppIndex() {
               )}
               {isInhouse && <p className="Admin-note" style={{ margin: 0 }}>{t("home.plan.allFeatures")}</p>}
               {showBillingNote && (
-                <p className="Admin-note" style={{ margin: "8px 0 0" }}>{t("home.plan.devStoreFree")}</p>
+                <p className="Admin-note" style={{ margin: "8px 0 0" }}>{t("home.plan.devStoreTestCharge")}</p>
               )}
             </section>
 
