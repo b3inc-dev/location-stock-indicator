@@ -46,3 +46,7 @@ automatically_update_urls_on_dev = true
 # https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
 [network_access]
 allowed_sources = []
+# お客様をお店の外へ連れていくリンクの先（宣言しないと Shopify の「外のサイトへ移ります」の確認が出る。止まりはしない）。
+# 在庫表示の「ロケーション名を押すと地図を開く」の既定の先（mapUrlTemplate の既定 https://maps.google.com/?q=...）。
+# お店が自分で入れたリンクの先（店舗ページの URL など）はここに無いので、確認が出る。
+allowed_navigation_hosts = ["maps.google.com"]
