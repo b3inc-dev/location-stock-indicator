@@ -6,22 +6,24 @@
  */
 import { useLocation } from "react-router";
 import { AdminStyle, AppNavBarView } from "./admin-ui";
+import { useI18n } from "../i18n/I18nContext";
 
 export function AppNavBar({ shopPlan }) {
   const location = useLocation();
+  const { t } = useI18n();
   const search = location.search || "";
   const showPlanLink = shopPlan?.distribution === "public";
   const showAnalyticsLink = !!shopPlan?.features?.analytics;
 
   const items = [
-    { path: "/app/locations", label: "ロケーション設定" },
-    { path: "/app/settings", label: "在庫表示設定" },
+    { path: "/app/locations", label: t("nav.locations") },
+    { path: "/app/settings", label: t("nav.settings") },
   ];
   if (showAnalyticsLink) {
-    items.push({ path: "/app/analytics", label: "分析" });
+    items.push({ path: "/app/analytics", label: t("nav.analytics") });
   }
   if (showPlanLink) {
-    items.push({ path: "/app/plan", label: "料金プラン" });
+    items.push({ path: "/app/plan", label: t("nav.plan") });
   }
 
   return (

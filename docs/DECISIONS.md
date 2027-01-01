@@ -14,7 +14,7 @@
 | D4 | 見た目は Theme スキーマ、業務文言・閾値はアプリ管理画面 | `REQUIREMENTS.md` §3.2 |
 | D5 | 公開／自社は別 Partners アプリ・別 Render。実行時は `APP_DISTRIBUTION` 等 | `APP_AND_RENDER_CONFIG.md` |
 | D6 | Lite 制限は管理 UI に加え App Proxy で `future` を強制 OFF | `apps.location-stock.js` |
-| D7 | 分析はメタフィールド月分割（外部 DB なし） | `analytics.server.js`, REQUIREMENTS §11 |
+| D7 | 分析はメタフィールド月分割（外部 DB なし）→ PR #125 でアプリの Postgres（`AnalyticsDaily`）に移す（同時の書き込みの数え落ちと 128KB の上限のため） | `analytics.server.js`, `analyticsStore.server.js`, `ANALYTICS_RMW_AND_I18N.md` 1.1 |
 | D8 | Theme Extension の Liquid 容量対策としてクラス短縮・JS 圧縮済み | REQUIREMENTS §12 |
 | D9 | App Proxy エラーは HTTP 200 + `ok: false` を多用 | `errorJson` コメント |
 | D10 | 公開用の契約は Partner API の `activeSubscription` でも読めるようにする（既定オフ。見つかれば正、契約なしなら Admin、失敗なら Admin だけ→読めなければ fail-closed。店ごとに 60 秒/15 秒覚える）。2026-11-22 T の決定 | `partnerSubscription.server.js`, `PLAN_SETTINGS_DESIGN.md` §3.4 |

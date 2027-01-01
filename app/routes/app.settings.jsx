@@ -6,6 +6,8 @@ import { SaveBar as AppSaveBar } from "@shopify/app-bridge-react";
 import { AdminBlock, StatusBanner, SuccessToast } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { adminWritePlanBlock } from "../utils/shopPlan.server.js";
+import { useI18n } from "../i18n/I18nContext";
+import { STOREFRONT_DEFAULT_TEXTS as DEFAULT_TEXTS } from "../utils/storefrontDefaultTexts";
 
 // shop の location_stock.config を読むクエリ
 const SHOP_CONFIG_QUERY = `#graphql
@@ -63,7 +65,7 @@ export async function loader({ request }) {
     console.error("[location-stock]", { route: "app.settings", shop: session?.shop ?? "(unknown)" }, "shopId is null in LocationStockConfig");
     return {
       ok: false,
-      error: "お店の情報を読み取れませんでした。画面を開き直してから、もう一度お試しください。",
+      errorKey: "settings.error.loadShop",
     };
   }
 
@@ -99,28 +101,28 @@ export async function loader({ request }) {
 
   // 在庫数テキスト・単位（quantity の文言系）
   const quantityTexts = {
-    label: rawConfig?.quantity?.quantityLabel ?? "在庫",
+    label: rawConfig?.quantity?.quantityLabel ?? DEFAULT_TEXTS.quantityLabel,
     wrapperBefore: rawConfig?.quantity?.wrapperBefore ?? "(",
     wrapperAfter: rawConfig?.quantity?.wrapperAfter ?? ")",
   };
 
   // ステータスラベル
   const labels = {
-    inStock: rawConfig?.labels?.inStock ?? "在庫あり",
-    lowStock: rawConfig?.labels?.lowStock ?? "残りわずか",
-    outOfStock: rawConfig?.labels?.outOfStock ?? "在庫なし",
+    inStock: rawConfig?.labels?.inStock ?? DEFAULT_TEXTS.labels.inStock,
+    lowStock: rawConfig?.labels?.lowStock ?? DEFAULT_TEXTS.labels.lowStock,
+    outOfStock: rawConfig?.labels?.outOfStock ?? DEFAULT_TEXTS.labels.outOfStock,
   };
 
   // メッセージ文言
   const messages = {
     loading:
-      rawConfig?.messages?.loading ?? "在庫を読み込み中...",
+      rawConfig?.messages?.loading ?? DEFAULT_TEXTS.messages.loading,
     empty:
       rawConfig?.messages?.empty ??
-      "現在、この商品の店舗在庫はありません。",
+      DEFAULT_TEXTS.messages.empty,
     error:
       rawConfig?.messages?.error ??
-      "在庫情報の取得に失敗しました。時間をおいて再度お試しください。",
+      DEFAULT_TEXTS.messages.error,
   };
 
   // 共通注意書き（空なら非表示）
@@ -248,7 +250,7 @@ export async function action({ request }) {
       console.error("[location-stock]", { route: "app.settings", shop }, "shopId is null in LocationStockConfig (action)");
       return {
         ok: false,
-        error: "お店の情報を読み取れませんでした。画面を開き直してから、もう一度保存してください。",
+        errorKey: "settings.error.loadShopOnSave",
       };
     }
 
@@ -281,7 +283,7 @@ export async function action({ request }) {
       // quantity の文言・行の表示内容（showQuantity など他のキーは保つ）
       quantity: {
         ...(rawConfig.quantity || {}),
-        quantityLabel: quantityLabel || "在庫",
+        quantityLabel: quantityLabel || DEFAULT_TEXTS.quantityLabel,
         wrapperBefore: quantityWrapperBefore || "(",
         wrapperAfter: quantityWrapperAfter || ")",
         rowContentMode: ["symbol_only", "symbol_and_quantity", "symbol_quantity_label", "quantity_only", "quantity_label"].includes(displayRowContentMode)
@@ -297,16 +299,16 @@ export async function action({ request }) {
       // ステータスラベル
       labels: {
         ...(rawConfig.labels || {}),
-        inStock: labelInStock || "在庫あり",
-        lowStock: labelLowStock || "残りわずか",
-        outOfStock: labelOutOfStock || "在庫なし",
+        inStock: labelInStock || DEFAULT_TEXTS.labels.inStock,
+        lowStock: labelLowStock || DEFAULT_TEXTS.labels.lowStock,
+        outOfStock: labelOutOfStock || DEFAULT_TEXTS.labels.outOfStock,
       },
       // メッセージ文言（空文字列も意図的な設定として保存する）
       messages: {
         ...(rawConfig.messages || {}),
-        loading: messageLoading !== "" ? messageLoading : (rawConfig?.messages?.loading ?? "在庫を読み込み中..."),
-        empty: messageEmpty !== "" ? messageEmpty : (rawConfig?.messages?.empty ?? "現在、この商品の店舗在庫はありません。"),
-        error: messageError !== "" ? messageError : (rawConfig?.messages?.error ?? "在庫情報の取得に失敗しました。時間をおいて再度お試しください。"),
+        loading: messageLoading !== "" ? messageLoading : (rawConfig?.messages?.loading ?? DEFAULT_TEXTS.messages.loading),
+        empty: messageEmpty !== "" ? messageEmpty : (rawConfig?.messages?.empty ?? DEFAULT_TEXTS.messages.empty),
+        error: messageError !== "" ? messageError : (rawConfig?.messages?.error ?? DEFAULT_TEXTS.messages.error),
       },
       // 共通注意書き
       notice: {
@@ -343,9 +345,8 @@ export async function action({ request }) {
       console.error("[location-stock]", { route: "app.settings", shop }, "metafieldsSet userErrors:", userErrors);
       return {
         ok: false,
-        error: userErrors
-          .map((e) => e.message || "保存に失敗しました。")
-          .join("\n"),
+        // Shopify の文はそのまま、空のものだけ画面で「保存に失敗しました。」の辞書の文にする
+        errorLines: userErrors.map((e) => e.message || null),
       };
     }
 
@@ -406,7 +407,7 @@ export async function action({ request }) {
     return {
       ok: false,
       // 細かい理由はサーバーの記録（上の console.error）だけに残し、画面には店の人に分かる言葉を出す（5章・10章）
-      error: "Shopify に保存できませんでした。時間をおいて、もう一度保存してください。",
+      errorKey: "settings.error.shopify",
     };
   }
 }
@@ -416,6 +417,7 @@ export async function action({ request }) {
  * /app/settings の画面（UI ルールの形1: 区分ごとに左に見出し＋説明、右にカード。保存は Shopify の保存の帯）
  */
 export default function AppSettings() {
+  const { t } = useI18n();
   const loaderData = useLoaderData();
   const fetcher = useFetcher();
 
@@ -456,9 +458,16 @@ export default function AppSettings() {
   );
 
   const saving = fetcher.state !== "idle";
-  const saveErr = fetcher.data && fetcher.data.ok === false ? fetcher.data.error : null;
+  const saveErr =
+    fetcher.data && fetcher.data.ok === false
+      ? fetcher.data.errorLines
+        ? fetcher.data.errorLines.map((line) => line ?? t("settings.error.saveFailed")).join("\n")
+        : fetcher.data.errorKey
+          ? t(fetcher.data.errorKey)
+          : fetcher.data.error
+      : null;
   // 保存できたら、保存のたびにトーストを出す（7章。同じ文でも fetcher.data が変わるたびに出す）
-  const savedMessage = fetcher.state === "idle" && fetcher.data?.ok === true ? "保存しました" : null;
+  const savedMessage = fetcher.state === "idle" && fetcher.data?.ok === true ? t("settings.toast.saved") : null;
 
   const handleDiscard = () => setState(initial);
   const handleSave = () => {
@@ -486,7 +495,7 @@ export default function AppSettings() {
   };
 
   // 画面の上のお知らせ枠は 1 つだけ（5章）。保存の失敗だけを出す
-  const notice = saveErr ? { heading: "保存できませんでした", body: saveErr } : null;
+  const notice = saveErr ? { heading: t("settings.error.heading"), body: saveErr } : null;
 
   // 文字の欄と選ぶ欄の書き換え（state の形はこれまでと同じ）
   const setField = (group, key) => (e) =>
@@ -495,11 +504,11 @@ export default function AppSettings() {
     setState((s) => ({ ...s, [group]: { ...s[group], [key]: e.target.checked } }));
 
   return (
-    <s-page heading="在庫表示設定">
+    <s-page heading={t("settings.heading")}>
       {/* 保存は Shopify の保存の帯（7章）。変更があるときだけ上に「保存」「破棄」を出す。送る中身は handleSave のまま */}
       <AppSaveBar id="settings-save-bar" open={isDirty || saving}>
-        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>保存</button>
-        <button onClick={handleDiscard} disabled={saving}>破棄</button>
+        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>{t("settings.save")}</button>
+        <button onClick={handleDiscard} disabled={saving}>{t("settings.discard")}</button>
       </AppSaveBar>
       <SuccessToast message={savedMessage} trigger={fetcher.data} />
       <div className="Admin-body">
@@ -510,11 +519,11 @@ export default function AppSettings() {
         ) : null}
 
         <AdminBlock
-          title="在庫の境目"
-          description="在庫数がいくつのときに「在庫なし」「残りわずか」「在庫あり」とするかを決めます。2 つの数の間は「残りわずか」になります。"
+          title={t("settings.thresholds.title")}
+          description={t("settings.thresholds.description")}
         >
           <label>
-            この数以下は「在庫なし」
+            {t("settings.thresholds.outMax")}
             <input
               type="number"
               min={0}
@@ -529,7 +538,7 @@ export default function AppSettings() {
             />
           </label>
           <label>
-            この数以上は「在庫あり」
+            {t("settings.thresholds.inMin")}
             <input
               type="number"
               min={0}
@@ -546,118 +555,118 @@ export default function AppSettings() {
         </AdminBlock>
 
         <AdminBlock
-          title="在庫マーク"
-          description="商品ページの在庫と凡例に出すマークです。絵文字（例: 😊 / ⚠️ / ❌）も使えます。"
+          title={t("settings.symbols.title")}
+          description={t("settings.symbols.description")}
         >
           <label>
-            在庫あり
+            {t("settings.status.inStock")}
             <input type="text" value={state.symbols.inStock} onChange={setField("symbols", "inStock")} />
           </label>
           <label>
-            残りわずか
+            {t("settings.status.lowStock")}
             <input type="text" value={state.symbols.lowStock} onChange={setField("symbols", "lowStock")} />
           </label>
           <label>
-            在庫なし
+            {t("settings.status.outOfStock")}
             <input type="text" value={state.symbols.outOfStock} onChange={setField("symbols", "outOfStock")} />
           </label>
         </AdminBlock>
 
         <AdminBlock
-          title="在庫数の前後の文字"
-          description="在庫数の前に付ける言葉と、数を囲む文字です。在庫数を出すかどうかは、テーマのアプリブロックで決めます。"
+          title={t("settings.quantity.title")}
+          description={t("settings.quantity.description")}
         >
           <label>
-            在庫数の前の言葉
-            <input type="text" value={state.quantityTexts.label} onChange={setField("quantityTexts", "label")} placeholder="例: 在庫" />
+            {t("settings.quantity.label")}
+            <input type="text" value={state.quantityTexts.label} onChange={setField("quantityTexts", "label")} placeholder={t("settings.quantity.labelPlaceholder")} />
           </label>
           <div style={{ display: "flex", gap: 8 }}>
             <label style={{ flex: "1 1 0", minWidth: 0 }}>
-              数の前に付ける文字
-              <input type="text" value={state.quantityTexts.wrapperBefore} onChange={setField("quantityTexts", "wrapperBefore")} placeholder="例: (" />
+              {t("settings.quantity.before")}
+              <input type="text" value={state.quantityTexts.wrapperBefore} onChange={setField("quantityTexts", "wrapperBefore")} placeholder={t("settings.quantity.beforePlaceholder")} />
             </label>
             <label style={{ flex: "1 1 0", minWidth: 0 }}>
-              数の後ろに付ける文字
-              <input type="text" value={state.quantityTexts.wrapperAfter} onChange={setField("quantityTexts", "wrapperAfter")} placeholder="例: )" />
+              {t("settings.quantity.after")}
+              <input type="text" value={state.quantityTexts.wrapperAfter} onChange={setField("quantityTexts", "wrapperAfter")} placeholder={t("settings.quantity.afterPlaceholder")} />
             </label>
           </div>
         </AdminBlock>
 
         <AdminBlock
-          title="在庫の状態の言葉"
-          description="マークと一緒に出す言葉です。凡例と在庫の一覧の両方で使います。"
+          title={t("settings.labels.title")}
+          description={t("settings.labels.description")}
         >
           <label>
-            在庫あり
-            <input type="text" value={state.labels.inStock} onChange={setField("labels", "inStock")} placeholder="例: 在庫あり" />
+            {t("settings.status.inStock")}
+            <input type="text" value={state.labels.inStock} onChange={setField("labels", "inStock")} placeholder={t("settings.labels.inStockPlaceholder")} />
           </label>
           <label>
-            残りわずか
-            <input type="text" value={state.labels.lowStock} onChange={setField("labels", "lowStock")} placeholder="例: 残りわずか" />
+            {t("settings.status.lowStock")}
+            <input type="text" value={state.labels.lowStock} onChange={setField("labels", "lowStock")} placeholder={t("settings.labels.lowStockPlaceholder")} />
           </label>
           <label>
-            在庫なし
-            <input type="text" value={state.labels.outOfStock} onChange={setField("labels", "outOfStock")} placeholder="例: 在庫なし" />
+            {t("settings.status.outOfStock")}
+            <input type="text" value={state.labels.outOfStock} onChange={setField("labels", "outOfStock")} placeholder={t("settings.labels.outOfStockPlaceholder")} />
           </label>
         </AdminBlock>
 
         <AdminBlock
-          title="お知らせの文"
-          description="読み込み中・在庫がないとき・読み込めなかったときに商品ページに出す文です。空欄のときはアプリの決まりの文を出します。"
+          title={t("settings.messages.title")}
+          description={t("settings.messages.description")}
         >
           <label>
-            読み込み中
+            {t("settings.messages.loading")}
             <textarea rows={3} value={state.messages.loading} onChange={setField("messages", "loading")} />
           </label>
           <label>
-            在庫がないとき
+            {t("settings.messages.empty")}
             <textarea rows={3} value={state.messages.empty} onChange={setField("messages", "empty")} />
           </label>
           <label>
-            読み込めなかったとき
+            {t("settings.messages.error")}
             <textarea rows={3} value={state.messages.error} onChange={setField("messages", "error")} />
           </label>
         </AdminBlock>
 
         <AdminBlock
-          title="注意書き"
-          description="すべての商品ページに同じように出したい注意書きです。"
+          title={t("settings.notice.title")}
+          description={t("settings.notice.description")}
         >
           <label>
-            注意書きの文
+            {t("settings.notice.text")}
             <textarea
               rows={3}
               value={state.notice.text}
               onChange={setField("notice", "text")}
-              placeholder="例: 在庫は店舗間で移動する場合があります。ご来店前に店舗へ在庫をご確認ください。"
+              placeholder={t("settings.notice.placeholder")}
             />
           </label>
         </AdminBlock>
 
         <AdminBlock
-          title="表示のしかた"
-          description="凡例と注意書きを出すか、1 行に何を出すか、区切りの文字を決めます。位置や色は、テーマのカスタマイザーで変えます。"
+          title={t("settings.display.title")}
+          description={t("settings.display.description")}
         >
           <label>
             <input type="checkbox" checked={state.display.showLegend} onChange={setCheck("display", "showLegend")} />
-            凡例を出す
+            {t("settings.display.showLegend")}
           </label>
           <label>
             <input type="checkbox" checked={state.display.showNotice} onChange={setCheck("display", "showNotice")} />
-            注意書きを出す（文は「注意書き」で入力）
+            {t("settings.display.showNotice")}
           </label>
           <label>
-            1 行に出すもの
+            {t("settings.display.rowContent")}
             <select value={state.display.rowContentMode} onChange={setField("display", "rowContentMode")}>
-              <option value="symbol_only">マークだけ（◯△✕）</option>
-              <option value="symbol_and_quantity">マーク＋在庫数</option>
-              <option value="symbol_quantity_label">マーク＋在庫数＋言葉</option>
-              <option value="quantity_only">在庫数だけ</option>
-              <option value="quantity_label">在庫数＋言葉</option>
+              <option value="symbol_only">{t("settings.display.mode.symbol_only")}</option>
+              <option value="symbol_and_quantity">{t("settings.display.mode.symbol_and_quantity")}</option>
+              <option value="symbol_quantity_label">{t("settings.display.mode.symbol_quantity_label")}</option>
+              <option value="quantity_only">{t("settings.display.mode.quantity_only")}</option>
+              <option value="quantity_label">{t("settings.display.mode.quantity_label")}</option>
             </select>
           </label>
           <label>
-            区切りの文字（ロケーション名と在庫の間）
+            {t("settings.display.separator")}
             <input type="text" value={state.display.listSeparator} onChange={setField("display", "listSeparator")} placeholder="： " />
           </label>
         </AdminBlock>

@@ -5,12 +5,20 @@ import { isNotInstalledError, probeShopStillInstalled } from "./shopInstallProbe
 
 function fakeDb() {
   const calls = [];
+  const analyticsCalls = [];
   return {
     calls,
+    analyticsCalls,
     session: {
       deleteMany: async (args) => {
         calls.push(args);
         return { count: 2 };
+      },
+    },
+    analyticsDaily: {
+      deleteMany: async (args) => {
+        analyticsCalls.push(args);
+        return { count: 5 };
       },
     },
   };
@@ -38,6 +46,7 @@ describe("handleComplianceWebhook", () => {
       assert.equal(res.status, 200);
       assert.equal(res.handled, "SHOP_REDACT");
       assert.deepEqual(db.calls, [{ where: { shop: "a.myshopify.com" } }]);
+      assert.deepEqual(db.analyticsCalls, [{ where: { shop: "a.myshopify.com" } }]);
     });
   }
 

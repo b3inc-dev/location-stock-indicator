@@ -33,7 +33,8 @@ app/                      # 埋め込み管理アプリ + App Proxy + webhooks
   routes/app.*.jsx                # 管理画面
   utils/shopPlan.server.js        # Lite/Pro・distribution
   utils/billing.js                # 課金
-  analytics.server.js             # 分析メタフィールド
+  analytics.server.js             # 分析の表示（#125 より前のメタフィールドも読む）
+  analyticsStore.server.js        # 分析の回数を DB（AnalyticsDaily）で数える（PR #125）
 extensions/location-stock-theme/  # Theme App Extension
 prisma/                           # Session ストレージ
 docs/                             # 要件・運用・設計メモ（多数）

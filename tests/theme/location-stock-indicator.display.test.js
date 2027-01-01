@@ -284,7 +284,7 @@ describe("location stock storefront display", () => {
     assert.equal(logs.some((line) => line.includes("internal_error")), true);
   });
 
-  it("shows the generic error for a plan_required payload on the current theme", async () => {
+  it("shows the generic error for a plan_required payload (no plan text on the product page)", async () => {
     const { body } = await renderIndicator({
       status: 200,
       body: {
@@ -361,6 +361,38 @@ describe("location stock storefront display", () => {
     assert.equal(legend.textContent.includes("在庫なし"), true);
     assert.equal(body.textContent.includes(GENERIC_ERROR), false);
     assert.equal(body.classList.contains("lsi-message--error"), false);
+  });
+});
+
+describe("location stock storefront texts set in the admin", () => {
+  const nearbyStocks = [
+    {
+      locationId: "gid://shopify/Location/1",
+      locationName: "合成店舗A",
+      displayName: "合成店舗A",
+      quantity: 8,
+      fulfillsOnlineOrders: true,
+      latitude: 35.68,
+      longitude: 139.76,
+    },
+  ];
+  const withFuture = (future) => ({
+    status: 200,
+    body: { ok: true, variantId: "1001", stocks: nearbyStocks, config: { future: { nearbyFirstEnabled: true, ...future } } },
+  });
+
+  it("shows the default nearby intro text when the field is empty (same as before)", async () => {
+    const { body } = await renderIndicator(withFuture({ nearbyIntroMessage: "" }));
+    assert.equal(body.innerHTML.includes("位置情報をONに設定した後、ご利用いただけます。"), true);
+  });
+
+  it("shows the shop's nearby intro text and escapes HTML in it", async () => {
+    const { body } = await renderIndicator(
+      withFuture({ nearbyIntroMessage: " 現在地を許可すると、近くの店舗を出します <b>&</b> " })
+    );
+    assert.equal(body.innerHTML.includes("現在地を許可すると、近くの店舗を出します &lt;b&gt;&amp;&lt;/b&gt;"), true);
+    assert.equal(body.innerHTML.includes("<b>"), false);
+    assert.equal(body.innerHTML.includes("位置情報をONに設定した後"), false);
   });
 });
 
