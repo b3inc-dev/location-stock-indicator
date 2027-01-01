@@ -8,6 +8,8 @@
  */
 export function themeEditorAddBlockUrl(shop, apiKey) {
   if (!shop || !apiKey) return null;
+  // 店のドメインは xxx.myshopify.com の形だけ（それ以外は作らない。#46 と同じ）
+  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shop)) return null;
   const params = new URLSearchParams({
     template: "product",
     addAppBlockId: `${apiKey}/location-stock-indicator`,

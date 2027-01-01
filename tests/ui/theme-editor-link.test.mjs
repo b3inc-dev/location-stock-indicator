@@ -16,6 +16,11 @@ test("店か client_id が無いときはリンクを出さない", () => {
   assert.equal(themeEditorAddBlockUrl("shop-a.myshopify.com", ""), null);
 });
 
+test("店のドメインが xxx.myshopify.com の形でないときはリンクを出さない", () => {
+  assert.equal(themeEditorAddBlockUrl("evil.example.com", "abc"), null);
+  assert.equal(themeEditorAddBlockUrl("shop-a.myshopify.com/x", "abc"), null);
+});
+
 test("ブロックのファイル名がリンクの名前と同じ", () => {
   assert.ok(existsSync("extensions/location-stock-theme/blocks/location-stock-indicator.liquid"));
 });
