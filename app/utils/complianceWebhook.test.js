@@ -6,9 +6,11 @@ import { isNotInstalledError, probeShopStillInstalled } from "./shopInstallProbe
 function fakeDb({ failUsage = false } = {}) {
   const calls = [];
   const usageCalls = [];
+  const analyticsCalls = [];
   return {
     calls,
     usageCalls,
+    analyticsCalls,
     session: {
       deleteMany: async (args) => {
         calls.push(args);
@@ -20,6 +22,12 @@ function fakeDb({ failUsage = false } = {}) {
         usageCalls.push(args);
         if (failUsage) throw new Error("db down");
         return { count: 3 };
+      },
+    },
+    analyticsDaily: {
+      deleteMany: async (args) => {
+        analyticsCalls.push(args);
+        return { count: 5 };
       },
     },
   };
@@ -48,6 +56,7 @@ describe("handleComplianceWebhook", () => {
       assert.equal(res.handled, "SHOP_REDACT");
       assert.deepEqual(db.calls, [{ where: { shop: "a.myshopify.com" } }]);
       assert.deepEqual(db.usageCalls, [{ where: { shop: "a.myshopify.com" } }]);
+      assert.deepEqual(db.analyticsCalls, [{ where: { shop: "a.myshopify.com" } }]);
     });
   }
 
@@ -70,7 +79,10 @@ describe("handleComplianceWebhook", () => {
       isShopStillInstalled: notInstalled,
       log: (...a) => lines.push(a.join(" ")),
     });
-    assert.deepEqual(lines, ["[compliance] shop/redact for a.myshopify.com: sessions deleted 2, usage reports deleted 3"]);
+    assert.deepEqual(lines, [
+      "[compliance] shop/redact for a.myshopify.com: sessions deleted 2, usage reports deleted 3",
+      "[compliance] shop/redact for a.myshopify.com: analytics rows deleted 5",
+    ]);
   });
 
   it("falls back to payload.shop_domain for shop/redact", async () => {

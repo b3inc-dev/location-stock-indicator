@@ -40,3 +40,9 @@ prefix = "apps"
 
 [build]
 automatically_update_urls_on_dev = true
+
+# ストアフロント（テーマ拡張のブロック・アプリプロキシ）から外のサーバーを読まない・送らないので空で宣言する。
+# 読むのは店のドメインの /apps/location-stock（アプリプロキシ）・/cart.js 等と、テーマ拡張の assets だけ。
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = []

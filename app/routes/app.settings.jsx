@@ -2,8 +2,12 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLoaderData, useFetcher } from "react-router";
+import { SaveBar as AppSaveBar } from "@shopify/app-bridge-react";
+import { AdminBlock, StatusBanner, SuccessToast } from "../components/admin-ui";
 import { authenticate } from "../shopify.server";
 import { adminWritePlanBlock } from "../utils/shopPlan.server.js";
+import { useI18n } from "../i18n/I18nContext";
+import { STOREFRONT_DEFAULT_TEXTS as DEFAULT_TEXTS } from "../utils/storefrontDefaultTexts";
 
 // shop の location_stock.config を読むクエリ
 const SHOP_CONFIG_QUERY = `#graphql
@@ -61,7 +65,7 @@ export async function loader({ request }) {
     console.error("[location-stock]", { route: "app.settings", shop: session?.shop ?? "(unknown)" }, "shopId is null in LocationStockConfig");
     return {
       ok: false,
-      error: "shop ID が取得できませんでした。（metafieldsSet の ownerId）",
+      errorKey: "settings.error.loadShop",
     };
   }
 
@@ -97,28 +101,28 @@ export async function loader({ request }) {
 
   // 在庫数テキスト・単位（quantity の文言系）
   const quantityTexts = {
-    label: rawConfig?.quantity?.quantityLabel ?? "在庫",
+    label: rawConfig?.quantity?.quantityLabel ?? DEFAULT_TEXTS.quantityLabel,
     wrapperBefore: rawConfig?.quantity?.wrapperBefore ?? "(",
     wrapperAfter: rawConfig?.quantity?.wrapperAfter ?? ")",
   };
 
   // ステータスラベル
   const labels = {
-    inStock: rawConfig?.labels?.inStock ?? "在庫あり",
-    lowStock: rawConfig?.labels?.lowStock ?? "残りわずか",
-    outOfStock: rawConfig?.labels?.outOfStock ?? "在庫なし",
+    inStock: rawConfig?.labels?.inStock ?? DEFAULT_TEXTS.labels.inStock,
+    lowStock: rawConfig?.labels?.lowStock ?? DEFAULT_TEXTS.labels.lowStock,
+    outOfStock: rawConfig?.labels?.outOfStock ?? DEFAULT_TEXTS.labels.outOfStock,
   };
 
   // メッセージ文言
   const messages = {
     loading:
-      rawConfig?.messages?.loading ?? "在庫を読み込み中...",
+      rawConfig?.messages?.loading ?? DEFAULT_TEXTS.messages.loading,
     empty:
       rawConfig?.messages?.empty ??
-      "現在、この商品の店舗在庫はありません。",
+      DEFAULT_TEXTS.messages.empty,
     error:
       rawConfig?.messages?.error ??
-      "在庫情報の取得に失敗しました。時間をおいて再度お試しください。",
+      DEFAULT_TEXTS.messages.error,
   };
 
   // 共通注意書き（空なら非表示）
@@ -246,8 +250,7 @@ export async function action({ request }) {
       console.error("[location-stock]", { route: "app.settings", shop }, "shopId is null in LocationStockConfig (action)");
       return {
         ok: false,
-        error:
-          "shop ID が取得できませんでした。（metafieldsSet の ownerId）",
+        errorKey: "settings.error.loadShopOnSave",
       };
     }
 
@@ -280,7 +283,7 @@ export async function action({ request }) {
       // quantity の文言・行の表示内容（showQuantity など他のキーは保つ）
       quantity: {
         ...(rawConfig.quantity || {}),
-        quantityLabel: quantityLabel || "在庫",
+        quantityLabel: quantityLabel || DEFAULT_TEXTS.quantityLabel,
         wrapperBefore: quantityWrapperBefore || "(",
         wrapperAfter: quantityWrapperAfter || ")",
         rowContentMode: ["symbol_only", "symbol_and_quantity", "symbol_quantity_label", "quantity_only", "quantity_label"].includes(displayRowContentMode)
@@ -296,16 +299,16 @@ export async function action({ request }) {
       // ステータスラベル
       labels: {
         ...(rawConfig.labels || {}),
-        inStock: labelInStock || "在庫あり",
-        lowStock: labelLowStock || "残りわずか",
-        outOfStock: labelOutOfStock || "在庫なし",
+        inStock: labelInStock || DEFAULT_TEXTS.labels.inStock,
+        lowStock: labelLowStock || DEFAULT_TEXTS.labels.lowStock,
+        outOfStock: labelOutOfStock || DEFAULT_TEXTS.labels.outOfStock,
       },
       // メッセージ文言（空文字列も意図的な設定として保存する）
       messages: {
         ...(rawConfig.messages || {}),
-        loading: messageLoading !== "" ? messageLoading : (rawConfig?.messages?.loading ?? "在庫を読み込み中..."),
-        empty: messageEmpty !== "" ? messageEmpty : (rawConfig?.messages?.empty ?? "現在、この商品の店舗在庫はありません。"),
-        error: messageError !== "" ? messageError : (rawConfig?.messages?.error ?? "在庫情報の取得に失敗しました。時間をおいて再度お試しください。"),
+        loading: messageLoading !== "" ? messageLoading : (rawConfig?.messages?.loading ?? DEFAULT_TEXTS.messages.loading),
+        empty: messageEmpty !== "" ? messageEmpty : (rawConfig?.messages?.empty ?? DEFAULT_TEXTS.messages.empty),
+        error: messageError !== "" ? messageError : (rawConfig?.messages?.error ?? DEFAULT_TEXTS.messages.error),
       },
       // 共通注意書き
       notice: {
@@ -342,9 +345,8 @@ export async function action({ request }) {
       console.error("[location-stock]", { route: "app.settings", shop }, "metafieldsSet userErrors:", userErrors);
       return {
         ok: false,
-        error: userErrors
-          .map((e) => e.message || "保存に失敗しました。")
-          .join("\n"),
+        // Shopify の文はそのまま、空のものだけ画面で「保存に失敗しました。」の辞書の文にする
+        errorLines: userErrors.map((e) => e.message || null),
       };
     }
 
@@ -404,35 +406,18 @@ export async function action({ request }) {
     console.error("[location-stock]", { route: "app.settings", shop }, "Error in /app/settings action:", error);
     return {
       ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "予期せぬエラーが発生しました。",
+      // 細かい理由はサーバーの記録（上の console.error）だけに残し、画面には店の人に分かる言葉を出す（5章・10章）
+      errorKey: "settings.error.shopify",
     };
   }
 }
 
-const inputBaseStyle = {
-  width: "100%",
-  padding: "6px 8px",
-  fontSize: 14,
-  borderRadius: 4,
-  border: "1px solid #c9cccf",
-  boxSizing: "border-box",
-};
-
-const textareaBaseStyle = {
-  ...inputBaseStyle,
-  minHeight: 60,
-  resize: "vertical",
-};
-
-const selectBaseStyle = { ...inputBaseStyle, background: "#fff" };
 
 /**
- * /app/settings の画面（POS Stock 同様：各セクション左＝タイトル＋説明のみ、右＝カード、固定フッターで破棄・保存）
+ * /app/settings の画面（UI ルールの形1: 区分ごとに左に見出し＋説明、右にカード。保存は Shopify の保存の帯）
  */
 export default function AppSettings() {
+  const { t } = useI18n();
   const loaderData = useLoaderData();
   const fetcher = useFetcher();
 
@@ -447,7 +432,6 @@ export default function AppSettings() {
   }));
 
   const [state, setState] = useState(initial);
-  const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const lastAppliedFetcherDataRef = useRef(null);
 
   // 保存成功時に state と initial を両方更新（同じ fetcher.data で二重適用しない）
@@ -466,15 +450,7 @@ export default function AppSettings() {
     };
     setState(next);
     setInitial(next);
-    setShowSavedFeedback(true);
   }, [fetcher.data]);
-
-  // 保存完了メッセージを約3秒表示してから非表示
-  useEffect(() => {
-    if (!showSavedFeedback) return;
-    const t = setTimeout(() => setShowSavedFeedback(false), 3000);
-    return () => clearTimeout(t);
-  }, [showSavedFeedback]);
 
   const isDirty = useMemo(
     () => JSON.stringify(state) !== JSON.stringify(initial),
@@ -482,7 +458,16 @@ export default function AppSettings() {
   );
 
   const saving = fetcher.state !== "idle";
-  const saveErr = fetcher.data && fetcher.data.ok === false ? fetcher.data.error : null;
+  const saveErr =
+    fetcher.data && fetcher.data.ok === false
+      ? fetcher.data.errorLines
+        ? fetcher.data.errorLines.map((line) => line ?? t("settings.error.saveFailed")).join("\n")
+        : fetcher.data.errorKey
+          ? t(fetcher.data.errorKey)
+          : fetcher.data.error
+      : null;
+  // 保存できたら、保存のたびにトーストを出す（7章。同じ文でも fetcher.data が変わるたびに出す）
+  const savedMessage = fetcher.state === "idle" && fetcher.data?.ok === true ? t("settings.toast.saved") : null;
 
   const handleDiscard = () => setState(initial);
   const handleSave = () => {
@@ -509,379 +494,183 @@ export default function AppSettings() {
     fetcher.submit(fd, { method: "post" });
   };
 
-  // 「保存しました」は showSavedFeedback のときだけ表示。ここでは送信中・未保存・エラーのみ
-  const footerStatusText = saveErr
-    ? `保存エラー: ${saveErr}`
-    : saving
-      ? "保存中..."
-      : isDirty
-        ? "未保存の変更があります"
-        : "";
+  // 画面の上のお知らせ枠は 1 つだけ（5章）。保存の失敗だけを出す
+  const notice = saveErr ? { heading: t("settings.error.heading"), body: saveErr } : null;
+
+  // 文字の欄と選ぶ欄の書き換え（state の形はこれまでと同じ）
+  const setField = (group, key) => (e) =>
+    setState((s) => ({ ...s, [group]: { ...s[group], [key]: e.target.value } }));
+  const setCheck = (group, key) => (e) =>
+    setState((s) => ({ ...s, [group]: { ...s[group], [key]: e.target.checked } }));
 
   return (
-    <s-page heading="在庫表示設定">
-      <div style={{ padding: "16px", maxWidth: "1200px", paddingBottom: "88px" }}>
-        {/* セクション：閾値 — 一番上 */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
+    <s-page heading={t("settings.heading")}>
+      {/* 保存は Shopify の保存の帯（7章）。変更があるときだけ上に「保存」「破棄」を出す。送る中身は handleSave のまま */}
+      <AppSaveBar id="settings-save-bar" open={isDirty || saving}>
+        <button variant="primary" onClick={handleSave} disabled={saving} loading={saving ? "" : undefined}>{t("settings.save")}</button>
+        <button onClick={handleDiscard} disabled={saving}>{t("settings.discard")}</button>
+      </AppSaveBar>
+      <SuccessToast message={savedMessage} trigger={fetcher.data} />
+      <div className="Admin-body">
+        {notice ? (
+          <StatusBanner tone="critical" heading={notice.heading}>
+            {notice.body}
+          </StatusBanner>
+        ) : null}
+
+        <AdminBlock
+          title={t("settings.thresholds.title")}
+          description={t("settings.thresholds.description")}
         >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>
-              閾値
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              在庫数を「在庫なし」「残りわずか」「在庫あり」のどれとみなすかの境界を設定します。この値以下を在庫なし、この値以上を在庫ありとし、その間は残りわずかになります。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: 12,
-                boxShadow: "0 0 0 1px #e1e3e5",
-                padding: 16,
+          <label>
+            {t("settings.thresholds.outMax")}
+            <input
+              type="number"
+              min={0}
+              value={state.thresholds.outOfStockMax}
+              onChange={(e) => {
+                const v = e.target.value === "" ? 0 : Math.max(0, Number.parseInt(e.target.value, 10) || 0);
+                setState((s) => ({
+                  ...s,
+                  thresholds: { ...s.thresholds, outOfStockMax: Number.isFinite(v) ? v : 0 },
+                }));
               }}
-            >
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>
-                  この値以下を「在庫なし」とする（outOfStockMax）
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={state.thresholds.outOfStockMax}
-                  onChange={(e) => {
-                    const v = e.target.value === "" ? 0 : Math.max(0, Number.parseInt(e.target.value, 10) || 0);
-                    setState((s) => ({
-                      ...s,
-                      thresholds: { ...s.thresholds, outOfStockMax: Number.isFinite(v) ? v : 0 },
-                    }));
-                  }}
-                  style={inputBaseStyle}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>
-                  この値以上を「在庫あり」とする（inStockMin）
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={state.thresholds.inStockMin}
-                  onChange={(e) => {
-                    const v = e.target.value === "" ? 5 : Math.max(0, Number.parseInt(e.target.value, 10) || 5);
-                    setState((s) => ({
-                      ...s,
-                      thresholds: { ...s.thresholds, inStockMin: Number.isFinite(v) ? v : 5 },
-                    }));
-                  }}
-                  style={inputBaseStyle}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* セクション：在庫マーク — 左（タイトル＋説明のみ）/ 右（カード） */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>
-              在庫マーク
-            </div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              商品ページの在庫表示と凡例に使うマークをまとめて変更します。顔文字や絵文字（例: 😊 / ⚠️ / ❌）も利用できます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: 12,
-                boxShadow: "0 0 0 1px #e1e3e5",
-                padding: 16,
+            />
+          </label>
+          <label>
+            {t("settings.thresholds.inMin")}
+            <input
+              type="number"
+              min={0}
+              value={state.thresholds.inStockMin}
+              onChange={(e) => {
+                const v = e.target.value === "" ? 5 : Math.max(0, Number.parseInt(e.target.value, 10) || 5);
+                setState((s) => ({
+                  ...s,
+                  thresholds: { ...s.thresholds, inStockMin: Number.isFinite(v) ? v : 5 },
+                }));
               }}
-            >
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫ありマーク</label>
-                <input
-                  type="text"
-                  value={state.symbols.inStock}
-                  onChange={(e) => setState((s) => ({ ...s, symbols: { ...s.symbols, inStock: e.target.value } }))}
-                  style={inputBaseStyle}
-                />
-              </div>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>低在庫マーク</label>
-                <input
-                  type="text"
-                  value={state.symbols.lowStock}
-                  onChange={(e) => setState((s) => ({ ...s, symbols: { ...s.symbols, lowStock: e.target.value } }))}
-                  style={inputBaseStyle}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫なしマーク</label>
-                <input
-                  type="text"
-                  value={state.symbols.outOfStock}
-                  onChange={(e) => setState((s) => ({ ...s, symbols: { ...s.symbols, outOfStock: e.target.value } }))}
-                  style={inputBaseStyle}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+            />
+          </label>
+        </AdminBlock>
 
-        {/* セクション：在庫数のテキスト・単位 */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
+        <AdminBlock
+          title={t("settings.symbols.title")}
+          description={t("settings.symbols.description")}
         >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>在庫数のテキスト・単位</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              在庫数の前後につけるラベルやカッコ、単位を設定します。表示／非表示や構成（マークのみ、数量のみなど）はテーマ側の App Block で制御します。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫数ラベル</label>
-                <input type="text" value={state.quantityTexts.label} onChange={(e) => setState((s) => ({ ...s, quantityTexts: { ...s.quantityTexts, label: e.target.value } }))} placeholder="例: 在庫" style={inputBaseStyle} />
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <div style={{ flex: "1 1 0" }}>
-                  <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>前に付ける文字</label>
-                  <input type="text" value={state.quantityTexts.wrapperBefore} onChange={(e) => setState((s) => ({ ...s, quantityTexts: { ...s.quantityTexts, wrapperBefore: e.target.value } }))} placeholder="例: (" style={inputBaseStyle} />
-                </div>
-                <div style={{ flex: "1 1 0" }}>
-                  <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>後ろに付ける文字</label>
-                  <input type="text" value={state.quantityTexts.wrapperAfter} onChange={(e) => setState((s) => ({ ...s, quantityTexts: { ...s.quantityTexts, wrapperAfter: e.target.value } }))} placeholder="例: )" style={inputBaseStyle} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <label>
+            {t("settings.status.inStock")}
+            <input type="text" value={state.symbols.inStock} onChange={setField("symbols", "inStock")} />
+          </label>
+          <label>
+            {t("settings.status.lowStock")}
+            <input type="text" value={state.symbols.lowStock} onChange={setField("symbols", "lowStock")} />
+          </label>
+          <label>
+            {t("settings.status.outOfStock")}
+            <input type="text" value={state.symbols.outOfStock} onChange={setField("symbols", "outOfStock")} />
+          </label>
+        </AdminBlock>
 
-        {/* セクション：在庫ステータスのラベル */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
+        <AdminBlock
+          title={t("settings.quantity.title")}
+          description={t("settings.quantity.description")}
         >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>在庫ステータスのラベル</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              在庫マークと一緒に表示するステータスラベルを設定します。凡例と在庫リストの両方でこのラベルが使われます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫ありラベル</label>
-                <input type="text" value={state.labels.inStock} onChange={(e) => setState((s) => ({ ...s, labels: { ...s.labels, inStock: e.target.value } }))} placeholder="例: 在庫あり" style={inputBaseStyle} />
-              </div>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>残りわずかラベル</label>
-                <input type="text" value={state.labels.lowStock} onChange={(e) => setState((s) => ({ ...s, labels: { ...s.labels, lowStock: e.target.value } }))} placeholder="例: 残りわずか" style={inputBaseStyle} />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫なしラベル</label>
-                <input type="text" value={state.labels.outOfStock} onChange={(e) => setState((s) => ({ ...s, labels: { ...s.labels, outOfStock: e.target.value } }))} placeholder="例: 在庫なし" style={inputBaseStyle} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* セクション：メッセージ文言 */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>メッセージ文言</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              読み込み中・在庫なし・エラー時に表示するメッセージを設定します。空欄の場合はアプリのデフォルト文言が使われます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>読み込み中メッセージ</label>
-                <textarea value={state.messages.loading} onChange={(e) => setState((s) => ({ ...s, messages: { ...s.messages, loading: e.target.value } }))} style={textareaBaseStyle} />
-              </div>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>在庫なしメッセージ</label>
-                <textarea value={state.messages.empty} onChange={(e) => setState((s) => ({ ...s, messages: { ...s.messages, empty: e.target.value } }))} style={textareaBaseStyle} />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>エラーメッセージ</label>
-                <textarea value={state.messages.error} onChange={(e) => setState((s) => ({ ...s, messages: { ...s.messages, error: e.target.value } }))} style={textareaBaseStyle} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* セクション：注意書き */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>注意書き</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              すべての商品ページで共通して表示したい注意書きがあれば設定します。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>注意書きテキスト</label>
-              <textarea value={state.notice.text} onChange={(e) => setState((s) => ({ ...s, notice: { ...s.notice, text: e.target.value } }))} style={textareaBaseStyle} placeholder="例: 在庫は店舗間で移動する場合があります。ご来店前に店舗へ在庫をご確認ください。" />
-            </div>
-          </div>
-        </div>
-
-        {/* セクション：表示ルール（凡例・注意書きの表示、行の表示内容、区切り文字） */}
-        <div
-          style={{
-            display: "flex",
-            gap: "24px",
-            alignItems: "flex-start",
-            flexWrap: "wrap",
-            marginBottom: "24px",
-          }}
-        >
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: "#202223" }}>表示ルール</div>
-            <div style={{ fontSize: 14, color: "#6d7175", lineHeight: 1.5 }}>
-              凡例・注意書きの表示の有無、行内の表示内容、リストの区切り文字を共通で設定します。テーマのカスタマイザーでは見た目（位置・色など）のみ調整できます。
-            </div>
-          </div>
-          <div style={{ flex: "1 1 320px", minWidth: 280 }}>
-            <div style={{ background: "#ffffff", borderRadius: 12, boxShadow: "0 0 0 1px #e1e3e5", padding: 16 }}>
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, color: "#202223" }}>
-                  <input type="checkbox" checked={state.display.showLegend} onChange={(e) => setState((s) => ({ ...s, display: { ...s.display, showLegend: e.target.checked } }))} />
-                  凡例を表示する
-                </label>
-              </div>
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14, color: "#202223" }}>
-                  <input type="checkbox" checked={state.display.showNotice} onChange={(e) => setState((s) => ({ ...s, display: { ...s.display, showNotice: e.target.checked } }))} />
-                  注意書きを表示する（文言は上記で設定）
-                </label>
-              </div>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>行内の表示内容</label>
-                <select value={state.display.rowContentMode} onChange={(e) => setState((s) => ({ ...s, display: { ...s.display, rowContentMode: e.target.value } }))} style={selectBaseStyle}>
-                  <option value="symbol_only">マークのみ（◯△✕）</option>
-                  <option value="symbol_and_quantity">マーク＋在庫数</option>
-                  <option value="symbol_quantity_label">マーク＋在庫数＋ラベル</option>
-                  <option value="quantity_only">在庫数のみ</option>
-                  <option value="quantity_label">在庫数＋ラベル</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 4, color: "#202223" }}>リストの区切り文字（ロケーション名と在庫の間）</label>
-                <input type="text" value={state.display.listSeparator} onChange={(e) => setState((s) => ({ ...s, display: { ...s.display, listSeparator: e.target.value } }))} placeholder="： " style={inputBaseStyle} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 固定フッター：変更時または保存直後（「保存しました」を約3秒表示） */}
-      {(isDirty || showSavedFeedback) && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            background: "#fff",
-            borderTop: "1px solid #e1e3e5",
-            padding: "12px 24px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            boxShadow: "0 -2px 6px rgba(0,0,0,0.06)",
-            zIndex: 100,
-          }}
-        >
-          <span style={{ fontSize: 14, color: "#6d7175" }}>
-            {showSavedFeedback && !isDirty ? "保存しました" : footerStatusText}
-          </span>
+          <label>
+            {t("settings.quantity.label")}
+            <input type="text" value={state.quantityTexts.label} onChange={setField("quantityTexts", "label")} placeholder={t("settings.quantity.labelPlaceholder")} />
+          </label>
           <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={saving || (showSavedFeedback && !isDirty)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 6,
-                border: "1px solid #c9cccf",
-                background: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: saving || (showSavedFeedback && !isDirty) ? "not-allowed" : "pointer",
-                color: "#202223",
-              }}
-            >
-              破棄
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || (showSavedFeedback && !isDirty)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 6,
-                border: "none",
-                background: "#2c6ecb",
-                color: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: saving || (showSavedFeedback && !isDirty) ? "not-allowed" : "pointer",
-              }}
-            >
-              {saving ? "保存中..." : "保存"}
-            </button>
+            <label style={{ flex: "1 1 0", minWidth: 0 }}>
+              {t("settings.quantity.before")}
+              <input type="text" value={state.quantityTexts.wrapperBefore} onChange={setField("quantityTexts", "wrapperBefore")} placeholder={t("settings.quantity.beforePlaceholder")} />
+            </label>
+            <label style={{ flex: "1 1 0", minWidth: 0 }}>
+              {t("settings.quantity.after")}
+              <input type="text" value={state.quantityTexts.wrapperAfter} onChange={setField("quantityTexts", "wrapperAfter")} placeholder={t("settings.quantity.afterPlaceholder")} />
+            </label>
           </div>
-        </div>
-      )}
+        </AdminBlock>
+
+        <AdminBlock
+          title={t("settings.labels.title")}
+          description={t("settings.labels.description")}
+        >
+          <label>
+            {t("settings.status.inStock")}
+            <input type="text" value={state.labels.inStock} onChange={setField("labels", "inStock")} placeholder={t("settings.labels.inStockPlaceholder")} />
+          </label>
+          <label>
+            {t("settings.status.lowStock")}
+            <input type="text" value={state.labels.lowStock} onChange={setField("labels", "lowStock")} placeholder={t("settings.labels.lowStockPlaceholder")} />
+          </label>
+          <label>
+            {t("settings.status.outOfStock")}
+            <input type="text" value={state.labels.outOfStock} onChange={setField("labels", "outOfStock")} placeholder={t("settings.labels.outOfStockPlaceholder")} />
+          </label>
+        </AdminBlock>
+
+        <AdminBlock
+          title={t("settings.messages.title")}
+          description={t("settings.messages.description")}
+        >
+          <label>
+            {t("settings.messages.loading")}
+            <textarea rows={3} value={state.messages.loading} onChange={setField("messages", "loading")} />
+          </label>
+          <label>
+            {t("settings.messages.empty")}
+            <textarea rows={3} value={state.messages.empty} onChange={setField("messages", "empty")} />
+          </label>
+          <label>
+            {t("settings.messages.error")}
+            <textarea rows={3} value={state.messages.error} onChange={setField("messages", "error")} />
+          </label>
+        </AdminBlock>
+
+        <AdminBlock
+          title={t("settings.notice.title")}
+          description={t("settings.notice.description")}
+        >
+          <label>
+            {t("settings.notice.text")}
+            <textarea
+              rows={3}
+              value={state.notice.text}
+              onChange={setField("notice", "text")}
+              placeholder={t("settings.notice.placeholder")}
+            />
+          </label>
+        </AdminBlock>
+
+        <AdminBlock
+          title={t("settings.display.title")}
+          description={t("settings.display.description")}
+        >
+          <label>
+            <input type="checkbox" checked={state.display.showLegend} onChange={setCheck("display", "showLegend")} />
+            {t("settings.display.showLegend")}
+          </label>
+          <label>
+            <input type="checkbox" checked={state.display.showNotice} onChange={setCheck("display", "showNotice")} />
+            {t("settings.display.showNotice")}
+          </label>
+          <label>
+            {t("settings.display.rowContent")}
+            <select value={state.display.rowContentMode} onChange={setField("display", "rowContentMode")}>
+              <option value="symbol_only">{t("settings.display.mode.symbol_only")}</option>
+              <option value="symbol_and_quantity">{t("settings.display.mode.symbol_and_quantity")}</option>
+              <option value="symbol_quantity_label">{t("settings.display.mode.symbol_quantity_label")}</option>
+              <option value="quantity_only">{t("settings.display.mode.quantity_only")}</option>
+              <option value="quantity_label">{t("settings.display.mode.quantity_label")}</option>
+            </select>
+          </label>
+          <label>
+            {t("settings.display.separator")}
+            <input type="text" value={state.display.listSeparator} onChange={setField("display", "listSeparator")} placeholder="： " />
+          </label>
+        </AdminBlock>
+      </div>
     </s-page>
   );
 }

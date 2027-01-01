@@ -69,7 +69,7 @@ Pro プランでは、店舗をエリアごとにまとめて表示したり、�
 | 表示する店舗・表示名・並び順・上部固定・リンク | `app/routes/app.locations.jsx`（ロケーション設定）、`BUSINESS_RULES.md` 3・4・8 章 |
 | 配送・ローカルデリバリー・受け取りで並べる | `app/utils/deliveryProfiles.js`、`BUSINESS_RULES.md` 4 章（`hasShipping`・`hasLocalDelivery`・`storePickupEnabled`） |
 | エリア・近い店舗・受け取りボタン（Pro） | `BUSINESS_RULES.md` 9 章。近い店舗はブラウザの位置情報で、いちばん近い 1 店を出す（`location-stock-indicator.js` の `onNearbyBtnClick`）。受け取りボタンはその商品を 1 つカートに入れ、設定によりそのまま購入手続きへ（同じファイルの `/cart/add.js`） |
-| 分析（Pro） | `app/analytics.server.js`（`areaDisplayCount`・`nearbyClickCount`・`orderPickClickCount` を日ごと・ロケーションごと）、`app/routes/app.analytics.jsx` |
+| 分析（Pro） | `app/analyticsStore.server.js`（PR #125。エリアの表示・近い店舗・受け取りの回数を日ごと・ロケーションごとにアプリの DB へ）、`app/analytics.server.js`（表示）、`app/routes/app.analytics.jsx` |
 | Lite / Pro | `app/utils/planGate.js`、`docs/PLAN_SETTINGS_DESIGN.md` 3.1 |
 
 ## 8. 検索語（5 つまで）

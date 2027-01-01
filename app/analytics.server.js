@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getDailyFromDb } from "./analyticsStore.server.js";
 
 /**
  * 分析データのメタフィールド（月単位: location_stock.analytics_YYYY_MM）の読み書き
@@ -122,6 +123,7 @@ export async function setMonthAnalytics(admin, shopId, key, data, compareDigest)
 
 /**
  * 1件のイベントをその日のデータに加算してメタフィールドを更新
+ * 【使っていない】記録は analyticsStore.server.js（Postgres）に移した。過去の試験のために残している。
  * @param {object} admin - GraphQL admin client
  * @param {string} shopId - shop GID (gid://shopify/Shop/...)
  * @param {string} dateStr - YYYY-MM-DD
@@ -135,7 +137,7 @@ export async function recordAnalyticsEvent(admin, shopId, dateStr, eventType, pa
   const eventId = randomUUID();
   let uncertain = false;
   let snapshot = await readForUpdate(admin, key);
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
     const updated = { ...snapshot.data };
     incrementDay(updated, dateStr, eventType, payload, eventId);
     try {
@@ -156,9 +158,27 @@ export async function recordAnalyticsEvent(admin, shopId, dateStr, eventType, pa
       throw new Error("Analytics update outcome unknown");
     }
     // An explicit stale digest guarantees the increment did not commit.
-    if (attempt < 2) snapshot = await readForUpdate(admin, key);
+    // 同じ月のメタフィールドに同時に書く人がいたので、少し待ってから読み直す（すぐ読み直すと、また同時にぶつかる）
+    if (attempt < MAX_WRITE_ATTEMPTS - 1) {
+      await conflictBackoff(attempt);
+      snapshot = await readForUpdate(admin, key);
+    }
   }
   throw new Error("Analytics update conflicted");
+}
+
+// 1 か月分を 1 つのメタフィールドに持つので、同じ店の表示が同時に来ると書き込みがぶつかる。
+// 回数を増やし、ぶつかるたびに待つ時間を少しずつ延ばす（ゆらぎ付き。合計でも 1 秒ほど）。
+const MAX_WRITE_ATTEMPTS = 5;
+const BACKOFF_BASE_MS = 40;
+
+export function conflictBackoffMs(attempt, random = Math.random) {
+  const cap = BACKOFF_BASE_MS * 2 ** attempt;
+  return Math.round(cap / 2 + random() * (cap / 2));
+}
+
+function conflictBackoff(attempt) {
+  return new Promise((resolve) => setTimeout(resolve, conflictBackoffMs(attempt)));
 }
 
 function isInternalError(error) {
@@ -219,10 +239,26 @@ function getMonthKeysInRange(startDate, endDate) {
   return Array.from(keys);
 }
 
+function addMaps(a, b) {
+  const out = { ...a };
+  for (const [id, n] of Object.entries(b)) out[id] = (out[id] || 0) + n;
+  return out;
+}
+
+function addDays(a, b) {
+  return {
+    areaDisplayCount: a.areaDisplayCount + b.areaDisplayCount,
+    nearbyClickCount: a.nearbyClickCount + b.nearbyClickCount,
+    nearbyDisplayByLocation: addMaps(a.nearbyDisplayByLocation, b.nearbyDisplayByLocation),
+    orderPickClickCount: a.orderPickClickCount + b.orderPickClickCount,
+    orderPickByLocation: addMaps(a.orderPickByLocation, b.orderPickByLocation),
+  };
+}
+
 /**
  * 期間内の日別データを取得（分析画面用）
  */
-export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
+export async function getAnalyticsDailyData(admin, shopId, startDate, endDate, { db, shop } = {}) {
   const keys = getMonthKeysInRange(startDate, endDate);
   const byDate = {};
 
@@ -232,6 +268,21 @@ export async function getAnalyticsDailyData(admin, shopId, startDate, endDate) {
       if (date >= startDate && date <= endDate) {
         byDate[date] = ensureDay(day);
       }
+    }
+  }
+
+  // DB の回数を足す。DB に切りかえたあとは metafield に書かないので、
+  // 切りかえの日も「切りかえ前（metafield）＋切りかえ後（DB）」でちょうどになる。
+  if (db && shop) {
+    let fromDb = {};
+    try {
+      fromDb = await getDailyFromDb(db, shop, startDate, endDate);
+    } catch (err) {
+      // DB が読めなくても metafield の分は出す
+      console.error("[analytics] DB read failed; showing metafield counts only:", err);
+    }
+    for (const [date, day] of Object.entries(fromDb)) {
+      byDate[date] = addDays(byDate[date] ?? ensureDay({}), day);
     }
   }
 

@@ -37,3 +37,9 @@ redirect_urls = [ "https://location-stock-indicator-ciara.onrender.com/api/auth"
 url = "https://location-stock-indicator-ciara.onrender.com/apps/location-stock"
 subpath = "location-stock"
 prefix = "apps"
+
+# ストアフロント（テーマ拡張のブロック・アプリプロキシ）から外のサーバーを読まない・送らないので空で宣言する。
+# 読むのは店のドメインの /apps/location-stock（アプリプロキシ）・/cart.js 等と、テーマ拡張の assets だけ。
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = []

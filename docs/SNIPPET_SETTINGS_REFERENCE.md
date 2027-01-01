@@ -135,9 +135,11 @@
 | future.nearbyOtherCollapsible | settings.nearbyOtherCollapsible | その他店舗を折りたたみするか |
 | future.nearbyHeading | settings.nearbyHeading | 近隣店舗の見出し文言 |
 | future.nearbyOtherHeading | settings.nearbyOtherHeading | その他ロケーションの見出し文言 |
+| future.nearbyIntroMessage / nearbyLoadingMessage / nearbyUnavailableMessage / nearbyNotFoundMessage | settings.同名 | 近隣店舗の開く前・読み込み中・位置情報なし・該当なしの文（空＝既定の文） |
 | future.showOrderPickButton | settings.showOrderPickButton | 店舗受け取りボタンを表示するか |
 | future.orderPickButtonLabel | settings.orderPickButtonLabel | ボタンラベル文言 |
 | future.orderPickRedirectToCheckout | settings.orderPickRedirectToCheckout | ボタンでチェックアウトへ飛ばすか |
+| future.orderPickModalCartLabel / orderPickModalContinueLabel | settings.同名 | カート追加後モーダルのボタンの文字（空＝「カートを見る」「買い物を続ける」） |
 | stocks[].linkUrl | location.linkUrl | ロケーション別リンクURL（行ごと） |
 | stocks[].excludeFromNearby | （filter で使用） | 近隣から除外するか |
 
