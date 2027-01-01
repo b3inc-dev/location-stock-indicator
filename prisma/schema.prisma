@@ -38,6 +38,29 @@ model Session {
   refreshTokenExpires DateTime?
 }
 
+/// Pro の 1 ロケーション $2 の従量を App Events API で報告した記録（公開用だけ）。
+/// 1 店・1 請求期間（Shopify の currentPeriodEnd）に 1 行。status: disabled / sending / sent / failed / over_limit
+model AppUsageReport {
+  id             String    @id @default(cuid())
+  shop           String
+  periodEnd      String
+  plan           String
+  eventHandle    String
+  locationsCount Int
+  units          Int
+  idempotencyKey String    @unique
+  status         String
+  httpStatus     Int?
+  lastError      String?
+  attempts       Int       @default(0)
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([shop, periodEnd])
+  @@index([status])
+}
+
 // 分析の日ごとの回数（docs/ANALYTICS_RMW_AND_I18N.md 1.1 の案 B）。
 // metric: area_display / nearby_click / nearby_display / order_pick_click / order_pick
 // locationId: 店舗ごとの回数のときだけ入れる（全体の回数は空文字）
