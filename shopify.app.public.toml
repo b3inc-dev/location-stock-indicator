@@ -4,6 +4,9 @@
 
 client_id = "1758d63a004d7f7d99afe5bf334d1f48"
 name = "Location Stock"
+# 管理画面の URL の名前（admin.shopify.com/store/<店>/apps/<handle>）。連番は使わない（T さんの決定 1/2）。
+# 取れないと deploy で断られたら "location-stock-display" にする。変えたら公開用の Render の SHOPIFY_APP_HANDLE も同じ値に。
+handle = "location-stock"
 application_url = "https://location-stock-indicator.onrender.com"
 embedded = true
 
